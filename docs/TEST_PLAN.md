@@ -5715,3 +5715,34 @@ the remaining release-precondition defects:
   Real-engine probes with audio consent confirmed HTTP 200 font loads and 0
   `sound ... not found` errors for `gm_tenor_sax`, `gm_trumpet` and
   `gm_electric_piano_1`; regressions in `tests/helper/engine.test.mjs`.
+
+### Cursor-targeted effect chains (2026-12-30)
+
+- Added `lua/strdl/effects.lua` (9 vetted chains, each with static and
+  optional `slider(...)` variants), `lua/strdl/effects_apply.lua` (hybrid
+  scaffold-const + Tree-sitter resolution, toggle/swap/clear in one undo step,
+  content-keyed slot map surviving hand-edited slider values, and
+  `◀ <name>[*]` extmark tags), `:StrdlEffect [chain] [static|sliders]` with
+  `<leader>sf`, and a `<Tab>` static/slider toggle in `scaffold_picker.lua`.
+- `scaffold.validate` accepts exact registered suffixes on pattern bindings
+  and multi-line stack lines; slider bounds stay within safe audio ranges.
+- Opt-in `make real-effects` (`tests/integration/real_effects.mjs`) evaluates
+  all 18 static/slider chains in headless Chromium; it caught an invalid
+  `.feedback()` control in `dub`, replaced with `.delayfeedback()`. All 18
+  chains now pass with 0 eval errors.
+- Deterministic coverage in `tests/unit/effects_spec.lua` and
+  `tests/unit/scaffold_picker_spec.lua`.
+- Added opt-in `make effects-wizard` (`scripts/effects-wizard.mjs`,
+  `docs/EFFECTS_MANUAL.md`, `tests/helper/effects-wizard.test.mjs`): 9 cases
+  across T1 apply/toggle, T2 picker/sliders, T3 resolution and STRESS swap,
+  wired into `scripts/menu.mjs`, `Makefile` and `tests/helper/run.mjs`.
+- Operator noted that long effect chains should live on their own line named
+  after the instrument, so commenting that line turns effects off. Reworked
+  `effects_apply.lua` to always emit `let <var> = <base>` plus a separate
+  `<var> = <var><chain>` line (extracting `<section>Lead` for `stack(...)` lead
+  lines and `let fx_<n>` for arbitrary patterns), leaving `arrange()` untouched.
+  `scaffold.validate` accepts `let` declarations, registered effect
+  reassignment lines, lead references and commented-out effect lines; caps
+  raised to 128 lines / 8192 bytes. Deterministic spec covers commenting off
+  an effect line, and a headless command check confirmed 2 slider bars render
+  on the separate line.

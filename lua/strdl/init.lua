@@ -62,7 +62,7 @@ local api_names = {
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
   'checkhealth', 'on_filetype', 'metadata', 'scaffold', 'scaffold_wizard',
   'scaffold_retune', 'scaffold_tempo', 'scaffold_layer', 'scaffold_harmony',
-  'scaffold_section',
+  'scaffold_section', 'apply_effect',
 }
 for _, name in ipairs(api_names) do
   M[name] = api[name]

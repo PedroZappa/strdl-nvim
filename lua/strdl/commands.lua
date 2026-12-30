@@ -418,6 +418,86 @@ function M.setup(api)
     api.scaffold_harmony()
   end, { nargs = 0, desc = 'Cycle the scaffold chord progression formula without prompts' })
 
+  --- Apply or toggle a vetted effect chain on the instrument under the cursor.
+  ---@note With no arguments opens the fuzzy effect picker; `<Tab>` toggles
+  --   between static and slider variants with a live line preview.
+  define('StrdlEffect', function(args)
+    local effects = require('strdl.effects')
+    local parts = vim.split(args.args, '%s+', { trimempty = true })
+    local name = parts[1]
+    local variant = parts[2]
+    if variant ~= nil and variant ~= 'static' and variant ~= 'sliders' then
+      notify_error({ message = 'effect variant must be static or sliders' })
+      return
+    end
+    local use_sliders = variant ~= 'static'
+    if not name then
+      local effects_apply = require('strdl.effects_apply')
+      local picker = require('strdl.scaffold_picker')
+      local choices = {}
+      for _, effect_name in ipairs(effects.names()) do
+        choices[#choices + 1] = { label = effect_name, value = effect_name }
+      end
+      choices[#choices + 1] = { label = 'clear', value = 'clear' }
+      local bufnr = vim.api.nvim_get_current_buf()
+      picker.open({
+        title = ' Strdl effect chain (Tab: sliders/static) ',
+        choices = choices,
+        preview = function(choice)
+          return effects_apply.preview(bufnr, choice, use_sliders)
+        end,
+        on_toggle = function()
+          use_sliders = not use_sliders
+        end,
+        on_choice = function(choice)
+          local result, err = api.apply_effect(choice, use_sliders)
+          if err then
+            return
+          end
+          if result.applied then
+            local tag = effects.tag(result.name, result.variant)
+            notify.safe('strdl.nvim effect: ' .. (tag or result.name),
+              vim.log.levels.INFO, { title = 'strdl.nvim' })
+          else
+            notify.safe('strdl.nvim effect: removed ' .. (result.name or 'effect'),
+              vim.log.levels.INFO, { title = 'strdl.nvim' })
+          end
+        end,
+        on_cancel = function() end,
+      })
+      return
+    end
+    local result, err = api.apply_effect(name, use_sliders)
+    if err then
+      return
+    end
+    if result.applied then
+      notify.safe('strdl.nvim effect: ' .. (effects.tag(result.name, result.variant)
+        or result.name), vim.log.levels.INFO, { title = 'strdl.nvim' })
+    else
+      notify.safe('strdl.nvim effect: removed ' .. (result.name or 'effect'),
+        vim.log.levels.INFO, { title = 'strdl.nvim' })
+    end
+  end, {
+    nargs = '*',
+    desc = 'Apply or toggle a vetted effect chain on the instrument under the cursor',
+    complete = function(arg_lead, cmd_line, _cursor_pos)
+      local parts = vim.split(cmd_line, '%s+', { trimempty = true })
+      local options = {}
+      if #parts <= 2 then
+        for _, name in ipairs(require('strdl.effects').names()) do
+          options[#options + 1] = name
+        end
+        options[#options + 1] = 'clear'
+      else
+        options = { 'static', 'sliders' }
+      end
+      return vim.tbl_filter(function(item)
+        return item:sub(1, #arg_lead) == arg_lead
+      end, options)
+    end,
+  })
+
   --- Show which arrange section owns a given global cycle.
   ---@note Proxies `api.scaffold_section(args)`.
   define('StrdlScaffoldSection', function(args)

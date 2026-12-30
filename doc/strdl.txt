@@ -1127,7 +1127,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 55 :Strdl* commands below are live thin wrappers over the Lua API in
+All 56 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1170,6 +1170,10 @@ command index see docs/COMMANDS.md.
                                    .gain(0); action defaults to toggle.
 :StrdlScaffoldHarmony              Cycle the scaffold chord progression
                                    formula and its @strdl style tag in place.
+:StrdlEffect [chain] [variant]     Apply, toggle or clear a vetted effect chain
+                                   on the instrument under the cursor. No
+                                   argument opens the fuzzy effect picker;
+                                   <Tab> toggles static/sliders with preview.
 :StrdlScaffoldSection [cycle]      Report the live arrange section from the
                                    runtime clock (cps * time), or the section
                                    owning an explicit zero-based cycle.
@@ -1332,6 +1336,7 @@ Normal        <leader>sC    Insert the song-structure scaffold.
 Normal        <leader>sW    Configure key, tempo, meter, instruments and
                             optional layers, then insert the scaffold.
 Normal        <leader>sU    Retune key and tempo of the current scaffold.
+Normal        <leader>sp    Apply an effect chain through the fuzzy picker.
 Normal        <leader>s1..s5 Toggle drums, bass, synth, counter, chords.
 Normal        <leader>sb    Open the sidebar and move the cursor into it
                             (refreshes it when already open).

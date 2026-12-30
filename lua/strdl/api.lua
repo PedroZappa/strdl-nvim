@@ -1153,6 +1153,17 @@ function M.scaffold_harmony()
   return scaffold_mod.cycle_harmony(vim.api.nvim_get_current_buf())
 end
 
+--- Apply, toggle or clear an effect chain on the instrument under the cursor.
+---@param name string|nil Chain name or `'clear'`.
+---@param use_sliders boolean|nil Prefer the slider variant when available.
+---@return table|nil Result or nil on refusal.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.effects_apply.apply
+function M.apply_effect(name, use_sliders)
+  return require('strdl.effects_apply').apply(
+    vim.api.nvim_get_current_buf(), name, use_sliders)
+end
+
 --- Resolve the active `arrange` section for a zero-based global cycle.
 ---@param cycle number|string|nil Zero-based cycle; defaults to 0.
 ---@return table|nil `{ section, index, cycles, position, total_cycles }`, or nil.

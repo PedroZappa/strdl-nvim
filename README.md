@@ -184,7 +184,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 55 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 56 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -200,6 +200,7 @@ All 55 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute drums, bass, synth, counter, chords or all without prompts |
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
 | `:StrdlScaffoldSection [cycle]` | Report the live `arrange` section, or for an explicit cycle |
+| `:StrdlEffect [chain] [static\|sliders]` | Apply/toggle a vetted effect chain on the instrument under the cursor |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `buffer` (default), `node`, `line`, `selection`, or `mini` |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |

@@ -1,0 +1,165 @@
+--- Vetted Strudel effect chains with optional live slider controls.
+--
+-- Every entry stores literal suffix strings, never arbitrary user code. Slider
+-- variants embed `slider(value, min, max, step)` calls that the existing
+-- `strdl.slider` module renders as extmark bars and pushes to the hidden
+-- runtime without re-evaluation. Kept in one place so the suffix validator,
+-- picker, command completion and real-engine check share one source of truth.
+---@module 'strdl.effects'
+
+local M = {}
+
+--- Curated chain catalogue.
+---
+--- Each entry holds a static `chain` and an optional `slider_chain` with
+--- live parameters. Slider bounds are kept inside safe audio ranges (gain,
+--- feedback and room at or below 1).
+---@type table<string,table>
+local LIBRARY = {
+  warm = {
+    title = 'warm low-pass and gentle level',
+    chain = '.lpf(1200).gain(0.85)',
+    slider_chain = '.lpf(slider(1200, 200, 4000, 50))'
+      .. '.gain(slider(0.85, 0.2, 1, 0.05))',
+  },
+  dub = {
+    title = 'dub delay, feedback and room',
+    chain = '.delay(0.5).delayfeedback(0.4).room(0.4)',
+    slider_chain = '.delay(slider(0.5, 0.1, 1, 0.05))'
+      .. '.delayfeedback(slider(0.4, 0, 0.8, 0.05))'
+      .. '.room(slider(0.4, 0, 1, 0.05))',
+  },
+  pluck = {
+    title = 'short decaying pluck',
+    chain = '.decay(0.15).sustain(0).lpf(2500)',
+    slider_chain = '.decay(slider(0.15, 0.02, 0.5, 0.01))'
+      .. '.sustain(0).lpf(slider(2500, 400, 6000, 100))',
+  },
+  acid = {
+    title = 'resonant squelchy filter with drive',
+    chain = '.lpf(600).lpq(8).drive(3)',
+    slider_chain = '.lpf(slider(600, 100, 3000, 50))'
+      .. '.lpq(slider(8, 1, 20, 1)).drive(slider(3, 0, 8, 0.5))',
+  },
+  lofi = {
+    title = 'bit crush, coarse rate and dull top end',
+    chain = '.crush(8).coarse(4).lpf(1800)',
+    slider_chain = '.crush(slider(8, 2, 16, 1))'
+      .. '.coarse(slider(4, 1, 32, 1)).lpf(slider(1800, 400, 4000, 100))',
+  },
+  space = {
+    title = 'large hall with slap delay',
+    chain = '.room(0.8).roomsize(4).delay(0.25)',
+    slider_chain = '.room(slider(0.8, 0, 1, 0.05))'
+      .. '.roomsize(slider(4, 1, 10, 0.5))'
+      .. '.delay(slider(0.25, 0, 0.75, 0.05))',
+  },
+  tape = {
+    title = 'tape rolloff, soft saturation and room',
+    chain = '.lpf(4000).distort(0.4).room(0.15)',
+    slider_chain = '.lpf(slider(4000, 1000, 8000, 250))'
+      .. '.distort(slider(0.4, 0, 1, 0.05))'
+      .. '.room(slider(0.15, 0, 0.6, 0.05))',
+  },
+  pulse = {
+    title = 'tremolo pulse with depth control',
+    chain = '.tremolo(4).tremolodepth(0.5)',
+    slider_chain = '.tremolo(slider(4, 0.5, 12, 0.5))'
+      .. '.tremolodepth(slider(0.5, 0, 1, 0.05))',
+  },
+  panned = {
+    title = 'stereo placement and level',
+    chain = '.pan(0.5).gain(0.9)',
+    slider_chain = '.pan(slider(0.5, 0, 1, 0.05))'
+      .. '.gain(slider(0.9, 0.2, 1, 0.05))',
+  },
+}
+
+M.LIBRARY = LIBRARY
+
+--- Return the sorted catalogue names.
+---@return string[] Alphabetically sorted chain names.
+function M.names()
+  local out = {}
+  for name in pairs(LIBRARY) do
+    out[#out + 1] = name
+  end
+  table.sort(out)
+  return out
+end
+
+--- Return one catalogue entry by name.
+---@param name string Chain name.
+---@return table|nil Entry with `title`, `chain` and optional `slider_chain`.
+function M.get(name)
+  return type(name) == 'string' and LIBRARY[name] or nil
+end
+
+--- Return the suffix for one chain and variant.
+---
+--- Falls back to the static chain when no slider variant is defined.
+---@param name string Chain name.
+---@param use_sliders boolean|nil Prefer the slider variant when available.
+---@return string|nil Vetted suffix string, or nil for an unknown name.
+function M.chain(name, use_sliders)
+  local entry = M.get(name)
+  if not entry then
+    return nil
+  end
+  if use_sliders and entry.slider_chain then
+    return entry.slider_chain
+  end
+  return entry.chain
+end
+
+--- Return every accepted effect suffix, for bounded validation.
+---@return table<string,boolean> Set of literal suffixes in the catalogue.
+function M.suffixes()
+  local out = {}
+  for _, entry in pairs(LIBRARY) do
+    out[entry.chain] = true
+    if entry.slider_chain then
+      out[entry.slider_chain] = true
+    end
+  end
+  return out
+end
+
+--- Identify a registered effect suffix at the end of an expression.
+---@param expression string Expression after the binding's `=`.
+---@return string|nil name Matched chain name, or nil.
+---@return string|nil variant `'sliders'` or `'static'`, or nil.
+---@return string base Expression with the effect suffix removed.
+function M.effect_of(expression)
+  for _, name in ipairs(M.names()) do
+    local entry = LIBRARY[name]
+    for _, variant in ipairs({ 'sliders', 'static' }) do
+      local suffix = variant == 'sliders' and entry.slider_chain or entry.chain
+      if type(suffix) == 'string' and expression:sub(-#suffix) == suffix then
+        return name, variant, expression:sub(1, #expression - #suffix)
+      end
+    end
+  end
+  return nil, nil, expression
+end
+
+--- Report whether a suffix contains live slider calls.
+---@param suffix string|nil Effect suffix.
+---@return boolean True when the suffix embeds `slider(`.
+function M.has_sliders(suffix)
+  return type(suffix) == 'string' and suffix:find('slider(', 1, true) ~= nil
+end
+
+--- Format the short virtual-text tag for an active effect.
+---@param name string|nil Chain name, or nil when no effect is active.
+---@param variant string|nil `'sliders'` or `'static'`.
+---@return string|nil Tag text such as `' ◀ dub*'`, or nil.
+function M.tag(name, variant)
+  if not name then
+    return nil
+  end
+  return ' ◀ ' .. name .. (variant == 'sliders' and M.has_sliders(M.chain(name, true))
+    and '*' or '')
+end
+
+return M

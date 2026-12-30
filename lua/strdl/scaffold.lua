@@ -357,11 +357,11 @@ local HINT_LINE = '// try: .slow(2)  @0.5  ?0.6  !3  (3,8)  *<1 2>'
 
 --- Maximum accepted template size in bytes.
 ---@type integer
-local MAX_BYTES = 4096
+local MAX_BYTES = 8192
 
 --- Maximum accepted template line count.
 ---@type integer
-local MAX_LINES = 96
+local MAX_LINES = 128
 
 --- Minimum and maximum accepted tempo in BPM.
 ---@type integer
@@ -893,6 +893,13 @@ end
 ---@return boolean True when the expression matches the bounded grammar.
 ---@private
 local function valid_expression(name, expression, enabled_layers)
+  -- Vetted effect suffixes from strdl.effects are allowed on pattern bindings
+  -- only; constants, mini-notation and voice literals stay strictly bounded.
+  if name ~= 'SCALE' and name ~= 'BPM' and name ~= 'BEATS'
+    and not name:match('Notes$') and not name:match('Voice$') then
+    local _, _, base = require('strdl.effects').effect_of(expression)
+    expression = base
+  end
   if name == 'SCALE' then
     local scale = expression:match('^"([%w#:%-]+)"$')
     return scale ~= nil and scale:match('^[%w#]+:[%w:]+$') ~= nil
@@ -938,7 +945,10 @@ local function valid_expression(name, expression, enabled_layers)
     return swung_variant(expression, base .. '.slow(2)')
       or expression == base .. SWING_SUFFIX
   end
-  local section = name:match('^(%w+)$')
+  local section = name:match('^(%w+)Lead$')
+  if not section or not vim.tbl_contains(SECTIONS, section) then
+    section = name:match('^(%w+)$')
+  end
   if not section or not vim.tbl_contains(SECTIONS, section) then
     return false
   end
@@ -971,6 +981,19 @@ local function valid_expression(name, expression, enabled_layers)
   return true
 end
 
+--- Verify a `<var> = <var><chain>` effect reassignment line.
+---@param line string Candidate line.
+---@param var string Bound variable name.
+---@return boolean True when the suffix is a registered effect chain.
+---@private
+local function valid_effect_line(line, var)
+  local prefix = var .. ' = ' .. var
+  if line:sub(1, #prefix) ~= prefix then
+    return false
+  end
+  return require('strdl.effects').suffixes()[line:sub(#prefix + 1)] == true
+end
+
 --- Verify a multi-line `stack(...)` section block with instrument comments.
 ---
 --- Expects `const <section> = stack(`, an indented lead line ending with
@@ -980,13 +1003,27 @@ end
 ---@param index number One-based index of the `stack(` opening line.
 ---@param section string Section name being validated.
 ---@param enabled_layers table<string,boolean> Layers declared so far.
+---@param bindings table|nil Validated declaration blocks for lead variables.
 ---@return number|nil Number of lines in the block, or nil when malformed.
 ---@private
-local function valid_comment_block(lines, index, section, enabled_layers)
+local function valid_comment_block(lines, index, section, enabled_layers, bindings)
   local cursor = index + 1
   local lead = section_lead(section)
-  if lines[cursor] ~= '  ' .. lead .. ', // lead'
-    and lines[cursor] ~= '  ' .. lead .. SWING_SUFFIX .. ', // lead' then
+  local accepted = {}
+  if type(bindings) == 'table' and bindings[section .. 'Lead'] then
+    accepted['  ' .. section .. 'Lead, // lead'] = true
+  end
+  for _, prefix in ipairs({ lead, lead .. SWING_SUFFIX }) do
+    accepted['  ' .. prefix .. ', // lead'] = true
+    local _, _, base = require('strdl.effects').effect_of(prefix)
+    local bare = base == prefix and prefix or nil
+    if bare then
+      for suffix in pairs(require('strdl.effects').suffixes()) do
+        accepted['  ' .. bare .. suffix .. ', // lead'] = true
+      end
+    end
+  end
+  if not accepted[lines[cursor]] then
     return nil
   end
   cursor = cursor + 1
@@ -994,9 +1031,17 @@ local function valid_comment_block(lines, index, section, enabled_layers)
   local count = 0
   local closed = false
   while cursor <= #lines and lines[cursor] ~= ')' and count <= #LAYER_NAMES do
-    local name, comma, label = lines[cursor]:match('^  (%w+)(,?) // (%w+)$')
-    if not name or name ~= label or seen[name]
-      or not vim.tbl_contains(LAYER_NAMES, name) or not enabled_layers[name] then
+    local code, label = lines[cursor]:match('^  (.+) // (%w+)$')
+    local expression, comma = code or '', ''
+    if expression:sub(-1) == ',' then
+      expression = expression:sub(1, -2)
+      comma = ','
+    end
+    local bare = select(3, require('strdl.effects').effect_of(expression))
+    local name = bare and bare:match('^(%w+)$') or nil
+    local known = vim.tbl_contains(LAYER_NAMES, name) and enabled_layers[name]
+      or (type(bindings) == 'table' and bindings[name] ~= nil)
+    if not name or name ~= label or seen[name] or not known then
       return nil
     end
     if comma == '' then
@@ -1080,22 +1125,35 @@ function M.validate(lines)
     elseif line:match('^const %w+ = stack%($') then
       local section = line:match('^const (%w+) = stack%($')
       local size = section and vim.tbl_contains(SECTIONS, section)
-        and valid_comment_block(lines, index, section, enabled_layers)
+        and valid_comment_block(lines, index, section, enabled_layers, bindings)
       if not size or bindings[section] then
         return false, fail('invalid_template', 'scaffold declaration '
           .. tostring(index) .. ' is malformed')
       end
       bindings[section] = { unpack(lines, index, index + size - 1) }
       advance = size
+    elseif line:match('^// %w+ = %w+%.') then
+      -- commented-out effect reassignment: effects are disabled
     elseif line:match('^// ') then
       return false, fail('invalid_template', 'unexpected comment in scaffold')
     else
       local name, expression = line:match('^const (%w+) = (.+)$')
+      if not name then
+        name, expression = line:match('^let (%w+) = (.+)$')
+      end
       if not name or bindings[name] or not valid_expression(name, expression, enabled_layers) then
         return false, fail('invalid_template', 'scaffold declaration '
           .. tostring(index) .. ' is malformed')
       end
-      bindings[name] = line
+      local next_line = lines[index + 1] or ''
+      local commented = next_line:match('^// (.+)$')
+      if line:match('^let ') and (valid_effect_line(next_line, name)
+          or (commented and valid_effect_line(commented, name))) then
+        bindings[name] = { line, next_line }
+        advance = 2
+      else
+        bindings[name] = line
+      end
       if vim.tbl_contains(LAYER_NAMES, name) then
         enabled_layers[name] = true
       end
@@ -1127,21 +1185,32 @@ function M.validate(lines)
   -- Rebuild the canonical order from the validated bindings and compare it to
   -- the candidate so reordered or missing declarations are rejected explicitly.
   local expected = { unpack(lines, 1, 7) }
-  local function append_block(heading, names, hint)
+  --- Append one validated binding (a line or a declaration+effect block).
+  ---@param value string|table|nil Binding stored by `M.validate`.
+  ---@return boolean True when the binding exists and was appended.
+  local function append_value(value)
+    if type(value) == 'table' then
+      for _, block_line in ipairs(value) do
+        expected[#expected + 1] = block_line
+      end
+      return true
+    elseif type(value) == 'string' then
+      expected[#expected + 1] = value
+      return true
+    end
+    return false
+  end
+  local function append_block(heading, names, hint, with_leads)
     expected[#expected + 1] = ''
     expected[#expected + 1] = heading
     if hint then
       expected[#expected + 1] = hint
     end
     for _, name in ipairs(names) do
-      local value = bindings[name]
-      if type(value) == 'table' then
-        for _, block_line in ipairs(value) do
-          expected[#expected + 1] = block_line
-        end
-      elseif type(value) == 'string' then
-        expected[#expected + 1] = value
-      else
+      if with_leads and bindings[name .. 'Lead'] then
+        append_value(bindings[name .. 'Lead'])
+      end
+      if not append_value(bindings[name]) then
         return false
       end
     end
@@ -1171,15 +1240,14 @@ function M.validate(lines)
         expected[#expected + 1] = ''
         expected[#expected + 1] = LAYER_COMMENTS[name]
         for _, binding in ipairs(layer_names) do
-          if type(bindings[binding]) ~= 'string' then
+          if not append_value(bindings[binding]) then
             return false, fail('invalid_template', 'scaffold layer declarations are missing')
           end
-          expected[#expected + 1] = bindings[binding]
         end
       end
     end
   end
-  if not append_block(GROUP_HEADINGS[4], section_names) then
+  if not append_block(GROUP_HEADINGS[4], section_names, nil, true) then
     return false, fail('invalid_template', 'scaffold sections are missing')
   end
   if lines[arrange_at - 1] ~= '' then

@@ -48,8 +48,9 @@ _INFO    = [$(BLU)INFO$(D)]
 	full-window-wizard extmarks-wizard \
 	slider-wizard browser-policy-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
-	pitchwheel-parity real-scaffold scaffold-wizard scaffold-style-wizard \
-	samples-wizard source-highlight-wizard \
+	pitchwheel-parity real-scaffold real-effects scaffold-wizard \
+	scaffold-style-wizard samples-wizard effects-wizard \
+	source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spectrum-waterfall-wizard \
 	spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
@@ -209,6 +210,7 @@ spiral-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scaffold-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scaffold-style-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 samples-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+effects-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 source-highlight-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 
 # Backward-compatible aliases for documented real-engine checks. Hidden from
@@ -220,6 +222,7 @@ real-engine-hydra: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(
 visual-engine-baseline: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-engine-inline: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-scaffold: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-effects: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-sample-network: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-full-window: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-native-img: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)

@@ -960,6 +960,41 @@ binding, leaving `stack(...)` references and motifs intact; and
 style tag. Each is one undo step, prompt-free, and never evaluates — follow
 with `<leader>se` or `<leader>sE` to hear the change.
 
+### Effect chains on the instrument under the cursor
+
+`:StrdlEffect [chain] [static|sliders]` or `<leader>sp` applies a vetted
+effect chain to the instrument under the cursor without evaluating or starting
+a set, in one undo step. Cursor on a scaffold `*Notes`/`*Voice` constant, a
+layer or section binding, a line inside `stack(...)`, or any Strudel pattern
+expression works; the chain always lands on its **own reassignment line**
+below a `let` declaration so long chains never crowd the instrument line:
+
+```strudel
+let intro = n(introNotes).scale(SCALE).sound(introVoice)
+intro = intro.lpf(slider(1200, 200, 4000, 50)).gain(0.85)
+```
+
+Commenting out that single `intro = intro...` line turns the effect off without
+changing `arrange(...)` or any other reference. An end-of-line `◀ <name>` tag
+(with `*` for the slider variant) marks the active effect line.
+
+Calling `:StrdlEffect` with no argument opens a fuzzy float picker over the
+library (`acid`, `dub`, `lofi`, `panned`, `pluck`, `pulse`, `space`, `tape`,
+`warm`) with a preview of the exact line that will be written; `<Tab>` toggles
+between the static and slider variants. Passing `static` or `sliders` selects
+the variant explicitly, and `:StrdlEffect clear` removes the active chain.
+Re-applying the same chain and variant removes the effect line; a different
+chain swaps the single effect slot. The active effect is remembered by base
+expression and variable name, so toggling still works after hand-editing a
+slider value.
+
+Slider variants embed `slider(value, min, max, step)` calls; the existing
+extmark slider bars appear on the edited line, and `<Left>`/`<Right>` (or
+`<C-Left>`/`<C-Right>` for 10× steps) adjust parameters live in a playing set
+without re-evaluation. An opt-in human walk (`make effects-wizard`) covers the
+command, picker and sliders; see
+[`docs/EFFECTS_MANUAL.md`](EFFECTS_MANUAL.md).
+
 `:StrdlScaffoldSection` with no argument reports the section currently playing
 using the runtime clock (`cps * time`) once the set is running, or says so
 plainly when the clock is unavailable; pass a cycle number to inspect any bar.
@@ -1748,6 +1783,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlScaffoldTempo {bpm}` | Set only the scaffold BPM constant without prompts |
 | `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute a layer or `all` without prompts |
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
+| `:StrdlEffect [chain] [static\|sliders]` | Apply, toggle, swap or clear a vetted effect chain on the instrument under the cursor; no argument opens the fuzzy picker |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
@@ -1792,6 +1828,7 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sC` | Insert the song-structure scaffold |
 | Normal | `<leader>sW` | Configure and insert the song-structure scaffold |
 | Normal | `<leader>sU` | Retune the current scaffold's key and tempo |
+| Normal | `<leader>sp` | Apply a vetted effect chain (fuzzy picker) to the instrument under the cursor |
 | Normal | `<leader>s1`..`s5` | Toggle drums, bass, synth, counter, chords |
 | Normal | `<leader>sb` | Open and focus the sidebar |
 | Normal | `K` / `<leader>sh` | Hover (standard key / alias) |

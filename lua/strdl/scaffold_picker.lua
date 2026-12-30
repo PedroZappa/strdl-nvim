@@ -244,6 +244,12 @@ function M.open(opts)
     vim.tbl_extend('force', map_opts, { desc = 'Cancel scaffold picker' }))
   vim.keymap.set('n', 'q', cancel,
     vim.tbl_extend('force', map_opts, { desc = 'Cancel scaffold picker' }))
+  if type(config.on_toggle) == 'function' then
+    vim.keymap.set('i', '<Tab>', function()
+      config.on_toggle()
+      render()
+    end, vim.tbl_extend('force', map_opts, { desc = 'Toggle picker variant' }))
+  end
 
   group = vim.api.nvim_create_augroup(M.NAME, { clear = true })
   vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {

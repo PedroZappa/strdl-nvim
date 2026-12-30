@@ -118,6 +118,8 @@ M.sections = {
       { ':StrdlScaffoldLayer {layer}', 'mute/unmute a scaffold layer' },
       { ':StrdlScaffoldHarmony', 'cycle scaffold chord progression' },
       { ':StrdlScaffoldSection [cycle]', 'active arrange section for a cycle' },
+      { ':StrdlEffect [chain] / <leader>sp',
+        'apply/toggle effect chain under cursor' },
       { '<leader>s1 <leader>s2 <leader>s3 <leader>s4 <leader>s5',
         'toggle drums/bass/synth/counter/chords' },
       { ':StrdlSidebar [arg] / <leader>sb', 'toggle/focus; arg: section or word' },

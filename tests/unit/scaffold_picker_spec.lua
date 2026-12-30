@@ -166,4 +166,31 @@ test.run('typing preserves spaces and never resets the insert cursor', function(
   test.eq(#vim.api.nvim_list_wins(), 1, 'input floats close on confirm')
 end)
 
+test.run('Tab toggles the picker variant and refreshes the preview', function()
+  local slider = false
+  local chosen
+  picker.open({
+    title = ' Effect ',
+    choices = { { label = 'dub', value = 'dub' } },
+    preview = function(choice)
+      return { choice .. (slider and '*' or '') }
+    end,
+    on_toggle = function() slider = not slider end,
+    on_choice = function(value) chosen = value end,
+  })
+  local bufnr = vim.fn.bufnr('strdl://scaffold/picker')
+  test.eq(float_lines('strdl://scaffold/picker-preview')[1], 'dub',
+    'static variant is previewed initially')
+  for _, km in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'i')) do
+    if km.lhs == '<Tab>' then km.callback() end
+  end
+  test.eq(float_lines('strdl://scaffold/picker-preview')[1], 'dub*',
+    'Tab switches to the slider variant and redraws the preview')
+  for _, km in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'i')) do
+    if km.lhs == '<CR>' then km.callback() end
+  end
+  vim.wait(500, function() return chosen ~= nil end, 10)
+  test.eq(chosen, 'dub', 'confirm still returns the chosen value')
+end)
+
 test.finish()
