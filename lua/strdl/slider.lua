@@ -524,7 +524,7 @@ end
 ---@param slider table Slider descriptor.
 ---@param bar_col number 0-based screen column of the bar start.
 ---@param col number 0-based screen column.
----@return number Clamped, step-quantized value.
+---@return number Clamped and step-quantized value.
 ---@private
 local function value_from_col(slider, bar_col, col)
   local span = slider.max - slider.min

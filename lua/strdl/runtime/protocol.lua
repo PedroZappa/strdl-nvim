@@ -326,9 +326,12 @@ function Client:receive(line)
     callback.timer = nil
   end
 
-  local ok, cb_err = message.ok == true
-    and pcall(callback.fn, nil, message.result or {})
-    or pcall(callback.fn, normalize_error(message.error), nil)
+  local ok, cb_err
+  if message.ok == true then
+    ok, cb_err = pcall(callback.fn, nil, message.result or {})
+  else
+    ok, cb_err = pcall(callback.fn, normalize_error(message.error), nil)
+  end
   if not ok then
     report_callback_error(self, cb_err)
   end

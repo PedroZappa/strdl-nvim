@@ -244,6 +244,11 @@ function M.client_capabilities()
   return capabilities
 end
 
+--- Default Neovim `publishDiagnostics` handler captured at module load.
+---@type callback|nil
+---@private
+local DEFAULT_PUBLISH_DIAGNOSTICS = vim.lsp.handlers['textDocument/publishDiagnostics']
+
 --- Build the `vim.lsp` client configuration table.
 --
 -- Deep-copies the configured command and root markers, substitutes the
@@ -285,8 +290,6 @@ function M.config()
     end,
   }
 end
-
-local DEFAULT_PUBLISH_DIAGNOSTICS = vim.lsp.handlers['textDocument/publishDiagnostics']
 
 --- Pass `publishDiagnostics` results through unchanged (ADR-0085).
 ---

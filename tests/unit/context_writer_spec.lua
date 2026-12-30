@@ -30,7 +30,7 @@ local function scratch_buffer(path, lines)
   local bufnr = vim.api.nvim_create_buf(false, false)
   vim.api.nvim_buf_set_name(bufnr, path)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
-  vim.api.nvim_buf_set_option(bufnr, 'filetype', 'strudel')
+  vim.bo[bufnr].filetype = 'strudel'
   vim.api.nvim_set_current_buf(bufnr)
   return bufnr
 end

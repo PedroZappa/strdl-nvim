@@ -24,7 +24,7 @@ local mcp_doc_handler = nil
 ---@param opts table|nil Notification options.
 ---@return nil Nothing; the notification is only recorded.
 ---@private
-rawset(vim, 'notify', function(message, _level, _opts)
+rawset(vim, 'notify', function(message, level, opts)
   notices[#notices + 1] = tostring(message)
 end)
 

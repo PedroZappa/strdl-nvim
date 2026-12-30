@@ -234,9 +234,12 @@ function M.ingest(batch)
   state.bufnr = anchor.bufnr
   state.entries = entries
   state.dropped = dropped
-  local ok, err = #entries == 0
-    and pcall(state.provider.clear, state.provider, anchor.bufnr)
-    or pcall(state.provider.apply, state.provider, anchor.bufnr, entries)
+  local ok, err
+  if #entries == 0 then
+    ok, err = pcall(state.provider.clear, state.provider, anchor.bufnr)
+  else
+    ok, err = pcall(state.provider.apply, state.provider, anchor.bufnr, entries)
+  end
   if not ok then
     note_decoration_error(err)
     return 0

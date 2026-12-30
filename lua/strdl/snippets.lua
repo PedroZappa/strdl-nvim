@@ -586,6 +586,7 @@ end
 ---@param entry table Snippet entry carrying a `path`.
 ---@param lines string[] Source lines to display.
 ---@return table|boolean Result with `bufnr` and `win` fields, or `false` on failure.
+---@return table|nil Error with `code` and `message` when the float cannot open.
 ---@note Snippet pick actions never evaluate automatically.
 ---@private
 local function preview_only(entry, lines)

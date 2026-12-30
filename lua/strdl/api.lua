@@ -1087,6 +1087,7 @@ end
 ---@param opts table|nil Options forwarded to `strdl.scaffold.apply`.
 ---@param callback callback|nil Called as `(err, result)` after insertion.
 ---@return table|nil Result when no callback is supplied, otherwise nil.
+---@return table|nil Error when no callback is supplied, otherwise nil.
 ---@see strdl.scaffold.apply
 function M.scaffold(opts, callback)
   local result, err = scaffold_mod.apply(opts and opts.bufnr or vim.api.nvim_get_current_buf(), opts)

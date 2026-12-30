@@ -323,9 +323,12 @@ local function apply_entries(entries)
   end
   state.entries = entries
   if not unchanged then
-    local ok, err = #entries == 0
-      and pcall(state.decorations.clear, state.bufnr, M.PROVIDER)
-      or pcall(state.decorations.apply, state.bufnr, M.PROVIDER, entries)
+    local ok, err
+    if #entries == 0 then
+      ok, err = pcall(state.decorations.clear, state.bufnr, M.PROVIDER)
+    else
+      ok, err = pcall(state.decorations.apply, state.bufnr, M.PROVIDER, entries)
+    end
     if not ok then
       note_decoration_error(err)
       return 0

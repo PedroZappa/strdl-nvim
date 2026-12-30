@@ -125,11 +125,11 @@ local function current_snapshot(bufnr)
   if name == '' then
     return nil, 'unnamed buffer skipped'
   end
-  local filetype = vim.api.nvim_buf_get_option(bufnr, 'filetype')
+  local filetype = vim.bo[bufnr].filetype
   if not STRUDEL_FILETYPES[filetype] then
     return nil, 'not a Strudel buffer'
   end
-  local uri = vim.uri_from_bufnr(bufnr)
+  local uri = vim.uri.from_buf(bufnr)
   if type(uri) ~= 'string' or not uri:match('^%a[%a%d+.%-]+://') then
     return nil, 'buffer URI is not absolute'
   end
@@ -367,7 +367,7 @@ function M.start()
   end
   local bufnr = vim.api.nvim_get_current_buf()
   if vim.api.nvim_buf_get_name(bufnr) ~= ''
-    and STRUDEL_FILETYPES[vim.api.nvim_buf_get_option(bufnr, 'filetype')] then
+    and STRUDEL_FILETYPES[vim.bo[bufnr].filetype] then
     M.write_now(bufnr)
   end
   return true, nil

@@ -26,7 +26,8 @@ rawset(vim, 'notify', function(message, _level, _opts)
 end)
 
 --- Build fake helper seams that record starts, stops and revocations.
----@return table Seams and captured calls for assertions.
+---@return table Captured call log for assertions.
+---@return table Seams that replace start, stop and revoke primitives.
 ---@private
 local function fake_helper()
   local log = { starts = {}, stops = {}, revokes = {}, fail_start = false }

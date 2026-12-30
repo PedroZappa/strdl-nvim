@@ -487,7 +487,7 @@ end
 --- Cache of whole-buffer text detections keyed by buffer and `changedtick`.
 --- Bounded by removing stale entries when more than `MAX_BUFFER_CACHE` buffers
 --- are tracked; invalid buffers are always re-read.
----@type table<bufnr, {tick: integer, calls: table[], detector: Callable}>
+---@type table<bufnr, {tick: integer, calls: table[], detector: fun(code: string): table[], string}>
 local buffer_cache = {}
 local MAX_BUFFER_CACHE = 16
 

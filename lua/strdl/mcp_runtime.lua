@@ -170,7 +170,8 @@ local function atomic_write(path, payload)
 end
 
 --- Clear the grant file via unlink plus an atomic empty placeholder.
----@return nil Nothing; the function acts through side effects.
+---@return boolean True on success.
+---@return string|nil Error description on failure.
 ---@private
 local function clear_grant_file()
   if not state.grant_file then

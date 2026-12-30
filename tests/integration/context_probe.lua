@@ -54,7 +54,7 @@ end
 local function probe_write()
   local path = setup_writer(true)
   local bufnr = vim.api.nvim_get_current_buf()
-  vim.api.nvim_buf_set_option(bufnr, 'filetype', 'strudel')
+  vim.bo[bufnr].filetype = 'strudel'
   local cursor = vim.api.nvim_win_get_cursor(0)
   if cursor[1] == 1 and cursor[2] == 0 then
     vim.api.nvim_win_set_cursor(0, { 1, 2 })

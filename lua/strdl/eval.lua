@@ -644,13 +644,8 @@ local function compose(opts, bufnr, scope, range, direct_text)
   return table.concat(parts, '\n'), 'fragment'
 end
 
---- Check that code has balanced quotes, comments and delimiters.
---
--- Scans for unterminated strings/templates, unterminated block comments and
--- mismatched brackets without invoking a full parser.
----@param code string Code to inspect.
----@return boolean False when the code is structurally unbalanced.
----@private
+--- Significant characters that may precede a JavaScript regex literal `/`.
+---@type table<string,boolean>
 local REGEX_PREV_CHAR = {
   ['('] = true, ['='] = true, [','] = true, [':'] = true, ['['] = true,
   ['!'] = true, ['?'] = true, [';'] = true, ['{'] = true, ['+'] = true,
