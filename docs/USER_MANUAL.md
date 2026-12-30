@@ -844,7 +844,13 @@ terminal, and you can override `StrdlVisualSource` or the generated per-colour
 groups to restore the old look. When the buffer has an `arrange(...)` timeline,
 the playing `[cycles, section]` line is also filled with the distinct
 `StrdlVisualArrange` group on the section name, so you can see which section
-of the song is live.
+of the song is live. `visual.source_highlight.arrange_announce` defaults to
+`'both'`: an end-of-line `◀ <section>` virtual-text cue plus a non-modal notice
+on forward section changes. Notices are suppressed on the first observed
+section, on loop wrap-around and on seeks/jumps, are rate-limited to one per
+500 ms, and use `replace = true` so notification plugins do not stack them;
+set `'virt_text'`, `'notify'` or `'off'` to choose a quieter mode. The active
+section is always exposed as `vim.b.strdl_arrange_section` for statuslines.
 See
 [ADR-0045](adr/0045-current-note-source-highlight.md) and
 [ADR-0046](adr/0046-filled-source-highlight.md).

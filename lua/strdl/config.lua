@@ -179,6 +179,8 @@ local defaults = {
       highlight = 'StrdlVisualSource',
       max_entries = 256,
       fps = 30,
+      -- Announce arrange() section changes: 'both', 'virt_text', 'notify' or 'off'.
+      arrange_announce = 'both',
     },
   },
 

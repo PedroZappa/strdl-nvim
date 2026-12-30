@@ -190,14 +190,15 @@ local STYLE_PRESETS = {
     },
   },
   breakbeat = {
-    motifs = 'polyrhythmic', arc = 'breakdown', bpm = 168,
+    motifs = 'polyrhythmic', arc = 'build', bpm = 172,
     beats_per_cycle = 4,
     layers = { drums = true, bass = true, synth = true, counter = true,
       chords = true },
     layer_patterns = {
-      -- Euclidean reggaeton/break beat (strudel.cc mini-notation guide).
-      drums = 'bd(2,8), rim(3,8)', bass = '<0 ~ 4 2>*2',
-      synth = '<0 4 7>', counter = '<7 6 ~ 4>',
+      -- Syncopated kick/snare break with sixteenth hats at jungle tempo;
+      -- uses only the offline default drum map.
+      drums = 'bd ~ [~ bd] ~ [~ ~ bd], ~ sn ~ [~ sn] ~, hh*16',
+      bass = '<0 ~ 4 2>*2', synth = '<0 4 7>', counter = '<7 6 ~ 4>',
     },
   },
   ambient = {
@@ -210,21 +211,22 @@ local STYLE_PRESETS = {
     },
   },
   jazz = {
-    motifs = 'syncopated', arc = 'build', bpm = 116, beats_per_cycle = 4,
+    motifs = 'syncopated', arc = 'flat', bpm = 116, beats_per_cycle = 4,
     swing = true,
     layers = { drums = true, bass = true, synth = false, counter = true,
       chords = true },
+    -- Only built-in superdough synths: GM soundfonts and the ride sample need
+    -- network assets and are silent in the offline controlled session.
     instruments = {
-      intro = 'gm_tenor_sax', verse = 'gm_tenor_sax',
-      chorus = 'gm_trumpet', outro = 'gm_tenor_sax',
+      intro = 'triangle', verse = 'triangle',
+      chorus = 'sine', outro = 'triangle',
     },
     layer_voices = {
-      bass = 'gm_acoustic_bass', counter = 'gm_tenor_sax',
-      chords = 'gm_electric_piano_1',
+      bass = 'triangle', counter = 'triangle', chords = 'sine',
     },
     layer_patterns = {
-      -- Jazz ride pattern + walking bass arpeggiating the ii-V-I-vi progression.
-      drums = 'ride*4, [~ ride]*2, hh*2',
+      -- Swung hat ride pattern + walking bass over the ii-V-I-vi turnaround.
+      drums = 'hh*8, [~ hh]*2, cp*2',
       bass = '<[1 3 5 7] [4 6 1 3] [0 2 4 6] [5 0 2 4]>',
       synth = '<0 4 7>', counter = '<7 6 5 4>',
     },
@@ -775,7 +777,11 @@ function M.generate(opts)
   end
   local has_layers = used.drums or used.bass or used.synth or used.counter
     or used.chords
-  local swing = cfg.swing and SWING_SUFFIX or ''
+  -- Applying .swing(4) to every layer duplicates haps on each binding and
+  -- expands chord(...).voicing() ninefold, causing audible lag. Swing the
+  -- drum ride pattern only; bass, comping and leads stay at natural density.
+  local swing = ''
+  local drums_swing = cfg.swing and SWING_SUFFIX or ''
   local layer_voices = cfg.layer_voices or {}
   if has_layers then
     lines[#lines + 1] = ''
@@ -794,7 +800,7 @@ function M.generate(opts)
     if used.drums then
       add_layer('drums', {
         'const drumsNotes = "' .. cfg.layer_patterns.drums .. '"',
-        'const drums = s(drumsNotes)' .. swing,
+        'const drums = s(drumsNotes)' .. drums_swing,
       })
     end
     if used.bass then
@@ -910,10 +916,14 @@ local function valid_expression(name, expression, enabled_layers)
     return swung_variant(expression, 's(drumsNotes)')
   end
   if name == 'bass' then
-    local base = 'n(bassNotes).scale(SCALE).transpose(-12).sound("sine").gain(0.8)'
-    local jazz = 'n(bassNotes).scale(SCALE).transpose(-12)'
-      .. '.sound("gm_acoustic_bass").gain(0.8)'
-    return swung_variant(expression, base) or swung_variant(expression, jazz)
+    for _, voice in ipairs({ 'sine', 'triangle', 'gm_acoustic_bass' }) do
+      local base = 'n(bassNotes).scale(SCALE).transpose(-12)'
+        .. '.sound("' .. voice .. '").gain(0.8)'
+      if swung_variant(expression, base) then
+        return true
+      end
+    end
+    return false
   end
   if name == 'synth' then
     return swung_variant(expression,

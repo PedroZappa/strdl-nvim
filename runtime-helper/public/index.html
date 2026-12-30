@@ -54,6 +54,7 @@
     import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
     import { selectMiniLocation, selectVoiceLocation } from './mini-location.mjs';
+    import { registerGmSoundfonts } from './soundfonts.mjs';
     import { isSourceCurrent } from './active-onset.mjs';
 
     const status = document.getElementById('status');
@@ -887,6 +888,36 @@
                   level: 'warn',
                   message: `sample map unavailable: ${url}`,
                   data: { code: 'sample_map_unavailable', message: String(error?.message ?? error) },
+                },
+              }));
+            }
+          }
+          // The pinned web bundle comments out registerSoundfonts(); register
+          // the bounded GM instruments used by audited patterns on demand.
+          try {
+            registerGmSoundfonts(web);
+          } catch (error) {
+            window.dispatchEvent(new CustomEvent('strudel.log', {
+              detail: {
+                level: 'warn',
+                message: `soundfont registration failed: ${String(error?.message ?? error)}`,
+                data: { code: 'soundfont_registration_failed' },
+              },
+            }));
+          }
+          // uzu-drumkit spells its ride cymbal `rd`. Register `ride` as an
+          // alias so published Strudel notation such as s("ride") is audible.
+          if (typeof web.samples === 'function') {
+            try {
+              await web.samples({
+                ride: ['https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/rd/10_rd_switchangel.wav'],
+              });
+            } catch (error) {
+              window.dispatchEvent(new CustomEvent('strudel.log', {
+                detail: {
+                  level: 'warn',
+                  message: `ride sample alias unavailable: ${String(error?.message ?? error)}`,
+                  data: { code: 'ride_alias_unavailable' },
                 },
               }));
             }

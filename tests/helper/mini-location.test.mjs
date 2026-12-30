@@ -295,4 +295,32 @@ export default [
       );
     },
   },
+  {
+    name: 'square-bracket bass mini-notation wins over its .sound("sine")',
+    fn() {
+      // Regression: .transpose(-12) turns degree 0 into named note "D2", so
+      // labelled matching fails and the old selector lit the synth instead.
+      const source = 'const bassNotes = "[- 0 - 4]*2"\n'
+        + 'const bass = n(bassNotes).scale("d:minor").transpose(-12).sound("sine").gain(0.8)';
+      const degree = source.indexOf('0');
+      const repeat = source.indexOf('2', source.indexOf(']*2'));
+      const sine = source.indexOf('sine');
+      const miniLocations = [[degree, degree + 1], [sine, sine + 4]];
+      const locations = [
+        { start: sine, end: sine + 4 },
+        { start: degree, end: degree + 1 },
+        { start: repeat, end: repeat + 1 },
+      ];
+      assert.deepEqual(
+        pickMini(locations, miniLocations, { source, label: 'D2' }),
+        { start: degree, end: degree + 1 },
+        'the degree in bassNotes is marked instead of the chained synth',
+      );
+      assert.deepEqual(
+        selectVoiceLocation(locations, { source, label: 'sine' }),
+        { start: sine, end: sine + 4 },
+        'the synth binding still gets its own voice extmark',
+      );
+    },
+  },
 ];

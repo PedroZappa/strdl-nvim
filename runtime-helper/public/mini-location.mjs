@@ -159,10 +159,12 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
    */
 
   /**
-   * Check whether a numeric token is a scale degree inside `<...>`.
+   * Check whether a numeric token is a scale degree in mini-notation.
    *
-   * Excludes repeat, speed, stretch and euclidean counts such as `*2`, `@0.5`
-   * or `(3,8)`, which are numeric but never the sounding note token.
+   * Recognises degrees inside `<...>` and inside quoted mini-notation literals
+   * such as `[- 0 - 4]*2` or `0 2 4 6`. Excludes repeat, speed, stretch and
+   * euclidean counts such as `*2`, `@0.5` or `(3,8)`, which are numeric but
+   * never the sounding note token.
    *
    * @param {SourceRange} range - Candidate source range.
    * @returns {boolean} True when the range spells a mini-notation degree.
@@ -170,11 +172,18 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
    */
   const scale_degree = (range) => {
     if (!numeric(range) || typeof hints.source !== 'string') return false;
-    const before = hints.source.slice(0, range.start);
-    const after = hints.source.slice(range.end);
+    const source = hints.source;
+    const before = source.slice(0, range.start);
+    const after = source.slice(range.end);
     const in_angle = before.lastIndexOf('<') > before.lastIndexOf('>')
       && after.indexOf('>') !== -1;
-    return in_angle && !/\*\s*$/.test(before)
+    const quote = before.lastIndexOf('"');
+    const close = after.indexOf('"');
+    const literal = quote !== -1 && close !== -1
+      ? source.slice(quote + 1, range.end + close) : '';
+    const in_mini_literal = /^[\s\d~<>[,\]*.@-]+$/.test(literal)
+      && /[\s~<>[,\].@-]/.test(literal);
+    return (in_angle || in_mini_literal) && !/\*\s*$/.test(before)
       && !/^\s*[*(/@,!?]/.test(after);
   };
 

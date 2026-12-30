@@ -5636,3 +5636,82 @@ the remaining release-precondition defects:
 - Regression spec `tests/helper/wizard-resume.test.mjs` covers multi-log
   aggregation, later-fail override, notes and missing logs; `--resume` now
   yields only `S020-edit-reeval` for `scaffold-wizard`.
+
+### Bass mini-notation extmark fix (2026-12-30)
+
+- Operator reported bass extmarks lighting `.sound("sine")` instead of the
+  degree in `bassNotes = "[- 0 - 4]*2"` on a legacy single-line house buffer.
+  `.transpose(-12)` reports a named note (`D2`) that matches no source token,
+  and `scale_degree` previously recognised only `<...>` angle-bracket degrees,
+  so `preferred` fell through to the `"sine"` synth literal.
+- `scale_degree` now also accepts numeric degrees inside quoted mini-notation
+  literals (`[- 0 - 4]*2`, `0 2 4 6`) while keeping the repeat, speed and
+  euclidean-count guards. A real-engine check of the reported buffer marks
+  `"0"` / `"4"` in `bassNotes` as `source_range` and `"sine"` in `.sound()`
+  as a separate `voice_range`; previously-passing buffers remain unchanged.
+- Regression in `tests/helper/mini-location.test.mjs`.
+
+### Breakbeat and jazz preset audio fixes; sample audit wizard (2026-12-30)
+
+- Operator failed `ST004-breakbeat` ("more like a kisomba beat than breakbeat,
+  should be faster") and `ST006-jazz` ("when there are samples involved other
+  than the default drums there is no sound").
+- Real-engine probes with audio consent showed `ride` is absent from all seven
+  loaded sample maps and `gm_*` soundfonts are never registered
+  (`[getSchedule] error: sound gm_tenor_sax not found! Is it loaded?`), while
+  `rim` and `cr` do load from `uzu-drumkit`.
+- Reworked `breakbeat` to 172 BPM, `build` arc and an offline-safe syncopated
+  kick/snare break with sixteenth hats
+  (`bd ~ [~ bd] ~ [~ ~ bd], ~ sn ~ [~ sn] ~, hh*16`). Reworked `jazz` to use
+  only bundled drums (`hh`, `cp`) and built-in synths (`triangle`, `sine`)
+  while keeping triplet swing, walking bass and ii-V-I-vi comping. `M.validate`
+  now accepts a bounded set of bass voice literals. Operator then noted the
+  jazz arrangement should be fuller from the beginning with minimal drums, so
+  `arc` changed from `build` to `flat`: swung hat ride, walking bass, counter
+  and comping enter in the intro. Operator then noted execution was laggy;
+  profiling the real engine showed `.swing(4)` applied to every layer expanded
+  `chord(...).voicing()` ninefold (5 → 45 haps/cycle) and doubled drum/bass
+  haps, for 94 haps/cycle and 150 events/poll. Swing is now applied only to
+  the drum ride binding: jazz drops to 34 haps/cycle (query 5.90 → 1.40 ms)
+  and 88 events/poll with 0 drops, while keeping the swung ride, walking bass
+  and ii-V-I-vi comping. Lua-side 30 fps tick cost stayed below 0.01 ms/frame.
+- Operator noted extmarks desynced after edits (`ST007-cinematic` note). Cached
+  event offsets belong to the evaluated text, so resolving them against an
+  edited line until the next helper poll (~80 ms) lit wrong tokens. Added
+  `invalidate_stale` on `TextChanged`/`TextChangedI` for the tracked buffer and
+  on `StrdlEvalPre`: cached events and the tick scheduler stop immediately,
+  note/voice marks clear, and the `arrange` section-name mark is recomputed
+  from the edited buffer. Regression in `source_highlight_spec.lua`.
+- Operator asked to discuss announcing `arrange()` section changes (`ST011`
+  note) and to apply both the virtual-text cue and `vim.notify` option while
+  mitigating notice spam. Added
+  `visual.source_highlight.arrange_announce` (`'both'` default, plus
+  `'virt_text'`, `'notify'`, `'off'`): `◀ <section>` end-of-line virtual text,
+  `vim.b.strdl_arrange_section` for statuslines, and a non-modal notice only
+  on forward adjacent section changes — never on the first observed section,
+  loop wrap-around or seeks/jumps — throttled to 500 ms and emitted with
+  `replace = true`. Regression in `source_highlight_spec.lua`.
+- Added `scripts/samples-wizard.mjs`, `docs/SAMPLES_MANUAL.md` and
+  `tests/helper/samples-wizard.test.mjs` (`make samples-wizard`): 16 independent
+  listening cases across T1 default drums, T2 extra samples, T3 built-in
+  synths, T4 GM soundfonts and STRESS kit blend, to isolate silent names from
+  style judgement. Wired into `scripts/menu.mjs`, `Makefile` and
+  `tests/helper/run.mjs`.
+- Operator passed T1/T2 `cr` but failed `SA011-ride` and `SA012-ride-cr`
+  ("ride makes no sound"). The loaded `uzu-drumkit` map spells the ride sample
+  `rd` rather than `ride`; registered a `ride` alias to
+  `uzu-drumkit/main/rd/10_rd_switchangel.wav` in
+  `runtime-helper/public/index.html` after upstream sample maps load. A
+  real-engine probe with audio consent confirmed the ride wav fetches with
+  HTTP 200 and 0 `sound ride not found` errors; regression in
+  `tests/helper/engine.test.mjs`.
+- Operator then passed `SA011`, `SA012` and all four T3 built-in synths, but
+  failed `SA030-gm_tenor_sax` with "no sound". The pinned `@strudel/web` has
+  `registerSoundfonts()` commented out and bundles no GM soundfonts. With
+  operator approval to add a network soundfont, added
+  `runtime-helper/public/soundfonts.mjs`: a bounded GM catalogue registered
+  via `web.registerSound`, fetching MIT WebAudioFont presets on demand from
+  `felixroos.github.io/webaudiofontdata/sound` with cached decoded buffers.
+  Real-engine probes with audio consent confirmed HTTP 200 font loads and 0
+  `sound ... not found` errors for `gm_tenor_sax`, `gm_trumpet` and
+  `gm_electric_piano_1`; regressions in `tests/helper/engine.test.mjs`.

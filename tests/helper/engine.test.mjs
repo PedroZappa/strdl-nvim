@@ -400,6 +400,15 @@ export default [
       assert.ok(html.includes('tidal-drum-machines.json'), 'uses the upstream drum-machine map');
       assert.ok(html.includes('Dirt-Samples.json'), 'uses the upstream Dirt-Samples map');
       assert.ok(html.includes('sampleRegistration'), 'evaluation waits for sample registration');
+      assert.ok(html.includes('uzu-drumkit/main/rd/'),
+        'registers the ride cymbal alias from uzu-drumkit rd');
+      assert.ok(html.includes("import { registerGmSoundfonts } from './soundfonts.mjs'"),
+        'imports the bounded GM soundfont loader');
+      const fonts = readFileSync(new URL('../../runtime-helper/public/soundfonts.mjs', import.meta.url), 'utf8');
+      assert.ok(fonts.includes('webaudiofontdata/sound'),
+        'loads WebAudioFont presets from the upstream MIT data host');
+      assert.ok(fonts.includes('gm_tenor_sax') && fonts.includes('gm_electric_piano_1'),
+        'covers the audited GM instruments');
       assert.ok(!html.includes('fillActive: true'),
         'pianoroll keeps the pinned painter default so the active note is outlined');
       assert.ok(html.includes('!hasOnset && !current'),

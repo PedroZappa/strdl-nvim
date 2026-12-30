@@ -833,4 +833,105 @@ test.run('all sounding voices light together and clear individually', function()
   highlight.shutdown()
 end)
 
+--- Buffer edits and re-evaluation drop stale event extmarks immediately.
+test.run('edits and re-evaluation invalidate stale source extmarks', function()
+  local lines = require('strdl.scaffold').lines()
+  local bufnr = scratch(lines)
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 }, [40] = { 14, 18 } })
+  highlight.setup({ enable = true, decorations = decorations, source_map = map })
+  local event = {
+    begin = 4, ['end'] = 4.5, duration = 0.5, onset = 4, active = true,
+    source_range = { start = 6, ['end'] = 8 },
+    voice_range = { start = 40, ['end'] = 44 },
+  }
+  highlight.ingest({ events = { event }, time = 4, phase = 0, playing = true })
+  test.eq(#calls[#calls].entries, 3, 'motif, voice and arrange marks are shown')
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { '// ' .. string.rep('x', 64) })
+  vim.api.nvim_exec_autocmds('TextChanged', { buffer = bufnr })
+  local only_arrange = true
+  for _, entry in ipairs(calls[#calls].entries) do
+    if entry.hl_group ~= 'StrdlVisualArrange' then only_arrange = false end
+  end
+  test.eq(only_arrange, true, 'editing drops stale token and voice extmarks')
+  test.eq(#calls[#calls].entries, 1, 'the arrange section-name mark remains')
+
+  highlight.ingest({ events = { event }, time = 4, phase = 0, playing = true })
+  test.eq(#calls[#calls].entries, 3, 'fresh event batch restores all marks')
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPre', data = { bufnr = bufnr },
+  })
+  only_arrange = true
+  for _, entry in ipairs(calls[#calls].entries) do
+    if entry.hl_group ~= 'StrdlVisualArrange' then only_arrange = false end
+  end
+  test.eq(only_arrange, true, 're-evaluation clears stale marks until new events arrive')
+  highlight.shutdown()
+end)
+
+--- Section notices fire on forward changes only, never on loops or seeks.
+test.run('arrange announcements avoid loop, seek and rapid-change spam', function()
+  local scaffold = require('strdl.scaffold')
+  local notify = require('strdl.notify')
+  local original_safe = notify.safe
+  local notices = {}
+  notify.safe = function(message, _, opts)
+    notices[#notices + 1] = { message = message, opts = opts }
+  end
+  local lines = scaffold.lines()
+  local bufnr = scratch(lines)
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, {})
+  local clock = 0
+  highlight.setup({ enable = true, decorations = decorations, source_map = map,
+    arrange_announce = 'both', now = function() return clock end })
+  local function at(cycle, delta)
+    clock = clock + (delta or 600)
+    highlight.ingest({ events = {}, time = cycle, phase = 0, playing = true })
+  end
+  at(0, 100)
+  test.eq(vim.b[bufnr].strdl_arrange_section, 'intro',
+    'buffer variable exposes the active section')
+  test.eq(#notices, 0, 'first observed section is not announced')
+  local arrange_entry = calls[#calls].entries[1]
+  test.eq(arrange_entry.virt_text[1][1], ' ◀ intro',
+    'default mode adds an end-of-line virtual-text cue')
+  test.eq(arrange_entry.virt_text_pos, 'eol', 'virtual text does not shift source columns')
+
+  at(4)
+  test.eq(#notices, 1, 'forward intro to verse emits one notice')
+  test.ok(notices[1].message:find('verse', 1, true) ~= nil,
+    'notice names the new section')
+  test.eq(notices[1].opts.replace, true, 'notice requests single-slot replacement')
+  at(4.2, 100)
+  test.eq(#notices, 1, 'repeated frames in the same section stay silent')
+  at(12)
+  at(20)
+  test.eq(#notices, 3, 'chorus and outro each announce once')
+  at(24.5, 100)
+  test.eq(vim.b[bufnr].strdl_arrange_section, 'intro',
+    'loop wrap updates the section variable')
+  test.eq(#notices, 3, 'loop wrap does not emit a notice')
+  at(12, 100)
+  test.eq(#notices, 3, 'seeking to another section does not emit a notice')
+  at(16, 100)
+  test.eq(#notices, 3, 'rapid forward change inside the cooldown is suppressed')
+  at(24.5, 100)
+  at(4)
+  test.eq(#notices, 4, 'forward change after the cooldown announces again')
+
+  highlight.setup({ enable = true, decorations = decorations, source_map = map,
+    arrange_announce = 'off', now = function() return clock end })
+  at(4)
+  test.eq(calls[#calls].entries[1].virt_text, nil,
+    'off mode omits virtual text')
+  test.eq(#notices, 4, 'off mode omits notices')
+  test.eq(vim.b[bufnr].strdl_arrange_section, 'verse',
+    'off mode still keeps the buffer variable current')
+
+  notify.safe = original_safe
+  highlight.shutdown()
+end)
+
 test.finish()

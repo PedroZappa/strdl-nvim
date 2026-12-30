@@ -67,6 +67,7 @@ import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import scaffoldWizardTests from './scaffold-wizard.test.mjs';
 import scaffoldStyleWizardTests from './scaffold-style-wizard.test.mjs';
 import wizardResumeTests from './wizard-resume.test.mjs';
+import samplesWizardTests from './samples-wizard.test.mjs';
 import sourceHighlightWizardTests from './source-highlight-wizard.test.mjs';
 import pianorollOrderTests from './pianoroll-order.test.mjs';
 import multiCallWizardTests from './multi-call-wizard.test.mjs';
@@ -139,6 +140,7 @@ const suites = {
   'scaffold-wizard': scaffoldWizardTests,
   'scaffold-style-wizard': scaffoldStyleWizardTests,
   'wizard-resume': wizardResumeTests,
+  'samples-wizard': samplesWizardTests,
   'source-highlight-wizard': sourceHighlightWizardTests,
   'pianoroll-order': pianorollOrderTests,
   'multi-call-wizard': multiCallWizardTests,

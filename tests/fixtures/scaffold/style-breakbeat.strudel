@@ -1,8 +1,8 @@
-// @strdl title: D minor sketch
-// @strdl tags: scaffold, d-minor, 168bpm, breakbeat
+// @strdl title: C major sketch
+// @strdl tags: scaffold, c-major, 172bpm, breakbeat
 // @strdl description: Four-section live-coding starting point.
-const SCALE = "d:minor"
-const BPM = 168
+const SCALE = "c:major"
+const BPM = 172
 const BEATS = 4
 setcpm(BPM/BEATS)
 
@@ -19,24 +19,47 @@ const chorusVoice = "sawtooth"
 const outroVoice = "sine"
 
 // --- optional layers ---
-const drumsNotes = "bd(2,8), rim(3,8)"
+
+// drums
+const drumsNotes = "bd ~ [~ bd] ~ [~ ~ bd], ~ sn ~ [~ sn] ~, hh*16"
 const drums = s(drumsNotes)
+
+// bass
 const bassNotes = "<0 ~ 4 2>*2"
 const bass = n(bassNotes).scale(SCALE).transpose(-12).sound("sine").gain(0.8)
+
+// synth
 const synthNotes = "<0 4 7>"
 const synth = n(synthNotes).scale(SCALE).sound("sawtooth").gain(0.25).slow(2)
+
+// counter
 const counterNotes = "<7 6 ~ 4>"
 const counterVoice = "triangle"
 const counter = n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2)
-const chordsNotes = "<Dm7 A# F7 Cm7>"
+
+// chords
+const chordsNotes = "<C^7 Am7 F7 Gm7>"
 const chordsVoice = "sine"
 const chords = chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2).slow(2)
 
 // --- sections ---
-const intro = stack(n(introNotes).scale(SCALE).sound(introVoice), drums, bass, synth, counter, chords)
-const verse = stack(n(verseNotes).scale(SCALE).sound(verseVoice), drums)
-const chorus = stack(n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), drums, bass, synth, counter, chords)
-const outro = n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7)
+const intro = n(introNotes).scale(SCALE).sound(introVoice)
+const verse = stack(
+  n(verseNotes).scale(SCALE).sound(verseVoice), // lead
+  bass // bass
+)
+const chorus = stack(
+  n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), // lead
+  drums, // drums
+  bass, // bass
+  synth, // synth
+  counter, // counter
+  chords // chords
+)
+const outro = stack(
+  n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), // lead
+  synth // synth
+)
 
 arrange(
   [4, intro],

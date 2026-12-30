@@ -797,29 +797,40 @@ test.run('style bundles carry researched rhythms, tags and harmonies', function(
     'techno bass uses an euclidean pulse')
   local breakbeat = table.concat(scaffold.generate({ style = 'breakbeat',
     root = 'd', mode = 'minor' }), '\n')
-  test.ok(breakbeat:find('const drumsNotes = "bd(2,8), rim(3,8)"',
-    1, true) ~= nil, 'breakbeat uses the euclidean reggaeton drum guide')
+  test.ok(breakbeat:find(
+    'const drumsNotes = "bd ~ [~ bd] ~ [~ ~ bd], ~ sn ~ [~ sn] ~, hh*16"',
+    1, true) ~= nil, 'breakbeat uses the syncopated offline-safe drum break')
   local jazz = table.concat(scaffold.generate({ style = 'jazz',
     root = 'c', mode = 'major' }), '\n')
   test.ok(jazz:find('const chordsNotes = "<Dm7 G7 C^7 Am7>"',
     1, true) ~= nil, 'jazz uses a ii-V-I-vi turnaround with ^7 major seventh')
-  test.ok(jazz:find('const drumsNotes = "ride*4, [~ ride]*2, hh*2"',
-    1, true) ~= nil, 'jazz uses a ride cymbal swing pattern')
+  test.ok(jazz:find('const drumsNotes = "hh*8, [~ hh]*2, cp*2"',
+    1, true) ~= nil, 'jazz uses an offline-safe swung hat ride pattern')
   test.ok(jazz:find('const drums = s(drumsNotes).swing(4)',
-    1, true) ~= nil, 'jazz applies triplet swing to the layer bindings')
+    1, true) ~= nil, 'jazz applies triplet swing to the drum ride only')
+  local _, swing_count = jazz:gsub('%.swing%(4%)', '')
+  test.eq(swing_count, 1,
+    'only the drum binding carries .swing(4) to keep chord density bounded')
   test.ok(jazz:find('const bassNotes = "<[1 3 5 7] [4 6 1 3] '
     .. '[0 2 4 6] [5 0 2 4]>"', 1, true) ~= nil,
     'jazz bass walks through the ii-V-I-vi chord tones')
   test.ok(jazz:find('const bass = n(bassNotes).scale(SCALE)'
-    .. '.transpose(-12).sound("gm_acoustic_bass").gain(0.8).swing(4)',
-    1, true) ~= nil, 'jazz bass uses an acoustic bass voice')
-  test.ok(jazz:find('const introVoice = "gm_tenor_sax"', 1, true) ~= nil
-    and jazz:find('const chorusVoice = "gm_trumpet"', 1, true) ~= nil,
-    'jazz lead voices use horn soundfonts')
-  test.ok(jazz:find('const chordsVoice = "gm_electric_piano_1"', 1, true) ~= nil
+    .. '.transpose(-12).sound("triangle").gain(0.8)',
+    1, true) ~= nil, 'jazz bass uses a warm built-in synth voice')
+  test.ok(jazz:find('const introVoice = "triangle"', 1, true) ~= nil
+    and jazz:find('const chorusVoice = "sine"', 1, true) ~= nil,
+    'jazz lead voices use audible built-in synths')
+  test.ok(jazz:find('const chordsVoice = "sine"', 1, true) ~= nil
     and jazz:find('const chords = chord(chordsNotes).voicing()'
-      .. '.sound(chordsVoice).gain(0.2).swing(4)', 1, true) ~= nil,
-    'jazz comps electric piano chords in time with the walking bass')
+      .. '.sound(chordsVoice).gain(0.2)', 1, true) ~= nil,
+    'jazz comps chords in time with the walking bass')
+  local breakbeat = table.concat(scaffold.generate({ style = 'breakbeat',
+    root = 'd', mode = 'minor' }), '\n')
+  test.ok(breakbeat:find('const BPM = 172', 1, true) ~= nil,
+    'breakbeat runs at jungle tempo')
+  test.ok(breakbeat:find(
+    'const drumsNotes = "bd ~ [~ bd] ~ [~ ~ bd], ~ sn ~ [~ sn] ~, hh*16"',
+    1, true) ~= nil, 'breakbeat uses a syncopated offline-safe break')
   test.eq(scaffold.generate({ swing = 'yes' }) == nil, true,
     'non-boolean swing option is refused')
   test.eq(scaffold.generate({ layer_voices = { bass = 'evil' } }) == nil, true,

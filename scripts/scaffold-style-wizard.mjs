@@ -150,7 +150,7 @@ export const CASES = Object.freeze([
     lines: style_fixture('style-breakbeat'),
     steps: [
       'Run :StrdlEval buffer at 168 BPM and listen to the euclidean break beat',
-      'Confirm the faster tempo and breakdown arc feel like a breakbeat rather than four-on-the-floor',
+      'Confirm the fast syncopated kick/snare break and sixteenth hats feel like breakbeat rather than a sparse folk groove',
       'Run :StrdlHush',
     ],
     check: 'breakbeat rhythm and pace sound distinctly broken and energetic',
@@ -168,11 +168,11 @@ export const CASES = Object.freeze([
   },
   {
     id: 'ST006-jazz', tier: 'T1', step: 6, complexity: 6,
-    title: 'jazz swings with ride, walking bass and horn voices',
+    title: 'jazz swings with hat ride, walking bass and comping',
     lines: style_fixture('style-jazz'),
     steps: [
       'Run :StrdlEval buffer at 116 BPM and focus on the chorus window',
-      'Confirm triplet swing, ride cymbal, walking bass and ii-V-I-vi electric-piano comping sound like jazz',
+      'Confirm triplet swing, swung hat ride, walking bass and ii-V-I-vi comping sound like jazz',
       'Run :StrdlHush',
     ],
     check: 'jazz preset sounds like a swung jazz combo, not a synth arpeggio',

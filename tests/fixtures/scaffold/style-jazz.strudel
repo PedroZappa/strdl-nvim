@@ -13,45 +13,60 @@ const chorusNotes = "<4@2 6 ~ 7 [9 7]>"
 const outroNotes = "<4 ~ 2 [1 0] ~>"
 
 // --- voices (instrument + mix) ---
-const introVoice = "gm_tenor_sax"
-const verseVoice = "gm_tenor_sax"
-const chorusVoice = "gm_trumpet"
-const outroVoice = "gm_tenor_sax"
+const introVoice = "triangle"
+const verseVoice = "triangle"
+const chorusVoice = "sine"
+const outroVoice = "triangle"
 
 // --- optional layers ---
 
 // drums
-const drumsNotes = "ride*4, [~ ride]*2, hh*2"
+const drumsNotes = "hh*8, [~ hh]*2, cp*2"
 const drums = s(drumsNotes).swing(4)
 
 // bass
 const bassNotes = "<[1 3 5 7] [4 6 1 3] [0 2 4 6] [5 0 2 4]>"
-const bass = n(bassNotes).scale(SCALE).transpose(-12).sound("gm_acoustic_bass").gain(0.8).swing(4)
+const bass = n(bassNotes).scale(SCALE).transpose(-12).sound("triangle").gain(0.8)
 
 // counter
 const counterNotes = "<7 6 5 4>"
-const counterVoice = "gm_tenor_sax"
-const counter = n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2).swing(4)
+const counterVoice = "triangle"
+const counter = n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2)
 
 // chords
 const chordsNotes = "<Dm7 G7 C^7 Am7>"
-const chordsVoice = "gm_electric_piano_1"
-const chords = chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2).swing(4)
+const chordsVoice = "sine"
+const chords = chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2).slow(2)
 
 // --- sections ---
-const intro = n(introNotes).scale(SCALE).sound(introVoice).swing(4)
-const verse = stack(
-  n(verseNotes).scale(SCALE).sound(verseVoice).swing(4), // lead
-  bass // bass
-)
-const chorus = stack(
-  n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6).swing(4), // lead
+const intro = stack(
+  n(introNotes).scale(SCALE).sound(introVoice), // lead
   drums, // drums
   bass, // bass
   counter, // counter
   chords // chords
 )
-const outro = n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7).swing(4)
+const verse = stack(
+  n(verseNotes).scale(SCALE).sound(verseVoice), // lead
+  drums, // drums
+  bass, // bass
+  counter, // counter
+  chords // chords
+)
+const chorus = stack(
+  n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), // lead
+  drums, // drums
+  bass, // bass
+  counter, // counter
+  chords // chords
+)
+const outro = stack(
+  n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), // lead
+  drums, // drums
+  bass, // bass
+  counter, // counter
+  chords // chords
+)
 
 arrange(
   [4, intro],

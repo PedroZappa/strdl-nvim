@@ -261,12 +261,15 @@ Call strdl.setup() once during startup. Defaults:
       -- Readability aids for opt-in full-window background visuals (ADR-0080).
       background = { scrim = true, high_contrast = true },
       -- Decoration of the currently sounding mini-notation token; only draws
-      -- while visuals are on.
+      -- while visuals are on. arrange_announce: 'both', 'virt_text',
+      -- 'notify' or 'off'; the active section is also in
+      -- b:strdl_arrange_section.
       source_highlight = {
         enable = true,
         highlight = 'StrdlVisualSource',
         max_entries = 256,
         fps = 30,
+        arrange_announce = 'both',
       },
     },
 

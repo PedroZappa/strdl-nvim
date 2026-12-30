@@ -57,6 +57,10 @@ local state = {
   bufnr = nil,
   highlight = M.HIGHLIGHT,
   arrange_highlight = M.ARRANGE_HIGHLIGHT,
+  arrange_announce = 'both',
+  arrange_section = nil,
+  arrange_index = nil,
+  arrange_notified_at = nil,
   scaffold = require('strdl.scaffold'),
   max_entries = M.MAX_ENTRIES,
   entries = {},
@@ -78,6 +82,7 @@ local state = {
   batch_at = nil,
   playhead = nil,
   playhead_at = nil,
+  last_cycle = nil,
   cps = 0.5,
 }
 
@@ -338,7 +343,8 @@ local function apply_entries(entries)
   local unchanged = #entries > 0 and #entries == #state.entries
   if unchanged then
     for index, spec in ipairs(entries) do
-      for _, key in ipairs({ 'row', 'col', 'end_row', 'end_col', 'hl_group', 'priority' }) do
+      for _, key in ipairs({ 'row', 'col', 'end_row', 'end_col', 'hl_group',
+        'priority', 'virt_text', 'virt_text_pos' }) do
         if spec[key] ~= state.entries[index][key] then
           unchanged = false
           break
@@ -381,15 +387,15 @@ local function arrange_entries()
   return entries
 end
 
---- Build the decoration for the active `arrange(...)` section name.
+--- Resolve the active `arrange(...)` entry for one global cycle position.
 ---
 --- Wraps the playhead modulo the timeline length so looping sets keep the
---- section highlight visible after the last section. Only the section name
---- token inside `[cycles, name]` is highlighted.
+--- section highlight visible after the last section.
 ---@param cycle number|nil Global cycle position from the helper playhead.
----@return table|nil Decoration spec, or nil when no arrange timeline is active.
+---@return table|nil Active entry `{ cycles, name, start, row, name_col }`.
+---@return number|nil One-based index of the active entry in the timeline.
 ---@private
-local function arrange_spec(cycle)
+local function active_arrange_entry(cycle)
   if type(cycle) ~= 'number' or cycle ~= cycle then
     return nil
   end
@@ -402,34 +408,92 @@ local function arrange_spec(cycle)
     return nil
   end
   local at = math.floor(cycle) % total
-  for _, entry in ipairs(entries) do
+  for index, entry in ipairs(entries) do
     if at >= entry.start and at < entry.start + entry.cycles then
-      local line = vim.api.nvim_buf_get_lines(state.bufnr, entry.row, entry.row + 1, false)[1]
-      local col = entry.name_col
-      if type(line) ~= 'string' or type(col) ~= 'number'
-        or line:sub(col + 1, col + #entry.name) ~= entry.name then
-        return nil
-      end
-      return {
-        row = entry.row,
-        col = col,
-        end_row = entry.row,
-        end_col = col + #entry.name,
-        hl_group = state.arrange_highlight,
-        priority = state.decorations.PRIORITY
-          and state.decorations.PRIORITY.overlay or nil,
-      }
+      return entry, index
     end
   end
   return nil
 end
 
+--- Build the decoration for the active `arrange(...)` section name.
+---
+--- Only the section name token inside `[cycles, name]` is highlighted. When
+--- `arrange_announce` is `'virt_text'` or `'both'`, an end-of-line cue names
+--- the playing section without shifting the source columns.
+---@param cycle number|nil Global cycle position from the helper playhead.
+---@return table|nil Decoration spec, or nil when no arrange timeline is active.
+---@private
+local function arrange_spec(cycle)
+  local entry = active_arrange_entry(cycle)
+  if not entry then
+    return nil
+  end
+  local line = vim.api.nvim_buf_get_lines(state.bufnr, entry.row, entry.row + 1, false)[1]
+  local col = entry.name_col
+  if type(line) ~= 'string' or type(col) ~= 'number'
+    or line:sub(col + 1, col + #entry.name) ~= entry.name then
+    return nil
+  end
+  local spec = {
+    row = entry.row,
+    col = col,
+    end_row = entry.row,
+    end_col = col + #entry.name,
+    hl_group = state.arrange_highlight,
+    priority = state.decorations.PRIORITY
+      and state.decorations.PRIORITY.overlay or nil,
+  }
+  if state.arrange_announce == 'virt_text' or state.arrange_announce == 'both' then
+    spec.virt_text = { { ' ◀ ' .. entry.name, state.arrange_highlight } }
+    spec.virt_text_pos = 'eol'
+  end
+  return spec
+end
+
+--- Announce the active arrange section on forward transitions.
+---
+--- Exposes `vim.b.strdl_arrange_section` for statuslines on every frame. The
+--- optional notice fires only on a forward step to the next adjacent section,
+--- never on the first observed section, loop wrap-around (`outro` → `intro`)
+--- or seeks/jumps, and is rate-limited to one notice per 500 ms. Notices use
+--- `replace = true` so notification plugins do not stack them in history.
+---@param cycle number|nil Global cycle position from the helper playhead.
+---@param now number|nil Millisecond clock used to throttle notices.
+---@return nil Nothing; updates buffer state and optional notice.
+---@private
+local function announce_section(cycle, now)
+  local entry, index = active_arrange_entry(cycle)
+  local name = entry and entry.name or nil
+  if entry and vim.api.nvim_buf_is_valid(state.bufnr) then
+    pcall(vim.api.nvim_buf_set_var, state.bufnr, 'strdl_arrange_section', name)
+  end
+  local previous = state.arrange_section
+  local previous_index = state.arrange_index
+  state.arrange_section = name
+  state.arrange_index = index
+  local notifying = state.arrange_announce == 'notify'
+    or state.arrange_announce == 'both'
+  local forward = previous and index and previous_index
+    and index == previous_index + 1
+  local cooled = type(now) ~= 'number'
+    or type(state.arrange_notified_at) ~= 'number'
+    or now - state.arrange_notified_at >= 500
+  if notifying and entry and forward and cooled then
+    state.arrange_notified_at = now
+    notify.safe('arrange → ' .. name .. ' (' .. entry.cycles .. ' cycles)',
+      vim.log.levels.INFO, { title = 'strdl.nvim', replace = true })
+  end
+end
+
 --- Append the active arrange-line decoration, reserving one entry slot for it.
 ---@param entries table[] Decoration specs collected for this frame.
 ---@param cycle number|nil Global cycle position.
+---@param now number|nil Millisecond clock used to throttle notices.
 ---@return table[] Entries including the arrange highlight when available.
 ---@private
-local function append_arrange(entries, cycle)
+local function append_arrange(entries, cycle, now)
+  announce_section(cycle, now)
   local spec = arrange_spec(cycle)
   if spec then
     if #entries >= state.max_entries then
@@ -509,7 +573,7 @@ function M.tick(now)
     end
   end
   state.dropped = dropped
-  return apply_entries(append_arrange(entries, state.playhead))
+  return apply_entries(append_arrange(entries, state.playhead, now))
 end
 
 --- Apply a batch of pattern events as source decorations.
@@ -531,6 +595,9 @@ function M.ingest(batch)
     return 0
   end
   local normalized = events.normalize_batch(batch)
+  if type(normalized.time) == 'number' then
+    state.last_cycle = normalized.time
+  end
   if normalized.playing == false then
     M.clear()
     return 0
@@ -583,7 +650,7 @@ function M.ingest(batch)
       if anchor and vim.api.nvim_buf_is_valid(anchor.bufnr) then
         state.bufnr = anchor.bufnr
       end
-      return apply_entries(append_arrange({}, normalized.time))
+      return apply_entries(append_arrange({}, normalized.time, state.now()))
     end
     return 0
   end
@@ -639,7 +706,23 @@ function M.ingest(batch)
     end
   end
   state.dropped = dropped
-  return apply_entries(append_arrange(entries, normalized.time))
+  return apply_entries(append_arrange(entries, normalized.time, now))
+end
+
+--- Drop cached note/voice marks after an edit or re-evaluation.
+---
+--- Pattern event offsets belong to the evaluated text; resolving them against
+--- edited lines puts extmarks on the wrong tokens until the next helper poll.
+--- Cached events and the tick scheduler are stopped immediately, while the
+--- arrange section-name mark is recomputed from the current buffer.
+---@private
+---@return nil Nothing; clears and reapplies arrange decorations.
+local function invalidate_stale()
+  local cycle = state.last_cycle or state.playhead
+  M.clear()
+  if cycle then
+    apply_entries(append_arrange({}, cycle, state.now()))
+  end
 end
 
 --- Install lifecycle autocmds for source highlighting.
@@ -660,8 +743,18 @@ local function install_autocmds()
       if type(data.bufnr) == 'number' and vim.api.nvim_buf_is_valid(data.bufnr) then
         state.bufnr = data.bufnr
       end
+      invalidate_stale()
     end,
-    desc = 'strdl.nvim source highlight anchor',
+    desc = 'strdl.nvim source highlight anchor and re-eval invalidation',
+  })
+  vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
+    group = state.augroup,
+    callback = function(args)
+      if args.buf == state.bufnr then
+        invalidate_stale()
+      end
+    end,
+    desc = 'strdl.nvim source highlight edit invalidation',
   })
   vim.api.nvim_create_autocmd('User', {
     group = state.augroup,
@@ -709,6 +802,9 @@ function M.setup(opts)
   state.highlight = type(opts.highlight) == 'string' and opts.highlight or M.HIGHLIGHT
   state.arrange_highlight = type(opts.arrange_highlight) == 'string'
     and opts.arrange_highlight or M.ARRANGE_HIGHLIGHT
+  state.arrange_announce = ({ both = true, virt_text = true,
+    notify = true, off = true })[opts.arrange_announce]
+    and opts.arrange_announce or 'both'
   state.max_entries = math.max(1, math.floor(tonumber(opts.max_entries) or M.MAX_ENTRIES))
   state.fps = math.max(1, math.floor(tonumber(opts.fps) or M.FPS))
   state.now = opts.now or function()
@@ -778,6 +874,10 @@ function M.shutdown()
   end
   state.cached_events = {}
   state.batch_at = nil
+  state.last_cycle = nil
+  state.arrange_section = nil
+  state.arrange_index = nil
+  state.arrange_notified_at = nil
   if state.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil
