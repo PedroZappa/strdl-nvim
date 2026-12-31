@@ -5995,3 +5995,15 @@ minor candidate on `main`, with remediation and regression coverage:
 - Remaining operator gate: authorize the annotated `v1.10.0` tag, its push,
   and GitHub release publication. A fresh human wizard verdict for the new
   variant-switch flow is not yet recorded.
+
+### Post-`v1.10.0` wizard extension (2026-12-31)
+
+- Added `MX012-variant-value-memory` to T2 in `scripts/mixer-wizard.mjs`,
+  raising the opt-in catalog from 12 to 13 cases and escalating MX030's
+  complexity to 14. The case walks the R-148 `static`/`sliders` round trip
+  and `off`/`toggle` retention on tuned dry, send and bus chain values.
+- `tests/helper/mixer-wizard.test.mjs` asserts 13 unique escalating cases,
+  the new T2 selector membership and the case's presence in `--list`;
+  `docs/MIXER_MANUAL.md` records the 13-case catalog and the focused rerun.
+- The 12 pre-existing human passes remain recorded; MX012 awaits an operator
+  verdict (`make mixer-wizard ARGS="--only MX012-variant-value-memory --run"`).

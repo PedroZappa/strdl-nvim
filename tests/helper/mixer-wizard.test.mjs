@@ -57,7 +57,7 @@ export default [
     name: 'mixer-wizard tiers escalate from inspection to shared playback',
     fn() {
       assert.deepEqual(TIERS.map((tier) => tier.id), ['T1', 'T2', 'STRESS']);
-      assert.equal(CASES.length, 12, 'twelve mixer cases exist');
+      assert.equal(CASES.length, 13, 'thirteen mixer cases exist');
       assert.equal(new Set(CASES.map((item) => item.id)).size, CASES.length);
       let previousTier = -1;
       let previousStep = 0;
@@ -110,6 +110,8 @@ export default [
       assert.ok(byId.has('MX010-default-sliders'), 'default sliders case exists');
       assert.ok(byId.has('MX011-default-json-sliders'),
         'JSON default sliders case exists');
+      assert.ok(byId.has('MX012-variant-value-memory'),
+        'variant value memory case exists');
     },
   },
   {
@@ -121,7 +123,7 @@ export default [
         ['MX003-preset-swap', 'MX004-off-and-undo', 'MX005-project-preset',
           'MX006-toggle-memory', 'MX007-live-send-sliders', 'MX008-add-bus',
           'MX009-bus-slider-colors', 'MX010-default-sliders',
-          'MX011-default-json-sliders']);
+          'MX011-default-json-sliders', 'MX012-variant-value-memory']);
       assert.deepEqual(selectCases({ resume: true }, new Set(['MX001-studio-apply']))
         .map((item) => item.id), CASES.slice(1).map((item) => item.id));
       assert.throws(() => selectCases({ only: 'missing' }), /no case matches --only/);

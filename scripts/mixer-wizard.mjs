@@ -249,7 +249,19 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     check: 'default sliders apply to JSON presets; an explicit per-bus static variant stays fixed',
   },
   {
-    id: 'MX030-play-shared-buses', tier: 'STRESS', step: 1, complexity: 13,
+    id: 'MX012-variant-value-memory', tier: 'T2', step: 10, complexity: 13,
+    title: 'tuned mixer and bus slider values survive static/sliders switches',
+    lines: [...SCAFFOLD],
+    steps: [
+      'Run :StrdlMixer warm sliders and use <Left>/<Right> over one dry stem, one send and one bus chain slider to tune them',
+      'Run :StrdlMixer warm static and confirm the same tuned numbers appear as fixed gains in dry stems, send stems and the bus chain',
+      'Run :StrdlMixer warm sliders and confirm the tuned values return on the live slider bars',
+      'Run :StrdlMixer off then :StrdlMixer toggle, switch to static and back, and confirm tuned values remain in the current buffer',
+    ],
+    check: 'tuned stem and bus slider levels carry between static and sliders variants and survive off/toggle',
+  },
+  {
+    id: 'MX030-play-shared-buses', tier: 'STRESS', step: 1, complexity: 14,
     title: 'shared buses sound across sections and hush cleanly',
     lines: [...SCAFFOLD],
     steps: [

@@ -28,10 +28,10 @@ default sliders with explicit `static` opt-out and shared bus playback.
 | Tier | Name | Cases | What it adds |
 | --- | --- | --- | --- |
 | T1 | apply and inspect | 2 | studio block, dry stems and send levels |
-| T2 | swap and extend | 9 | preset swap, off/undo, JSON, toggle memory, send sliders, added buses, bus colours, default sliders |
+| T2 | swap and extend | 10 | preset swap, off/undo, JSON, toggle memory, send sliders, added buses, bus colours, default sliders, variant value memory |
 | STRESS | play shared buses | 1 | audible shared sends across sequenced sections |
 
-Total: **12 cases**. Complexity increases strictly across the catalog; do not
+Total: **13 cases**. Complexity increases strictly across the catalog; do not
 skip ahead: send geometry is easier to judge once the default slider block is
 solid.
 
@@ -52,6 +52,7 @@ make mixer-wizard ARGS="--only MX001 --run"
 make mixer-wizard ARGS="--only MX009-bus-slider-colors --run"
 make mixer-wizard ARGS="--only MX010-default-sliders --run"
 make mixer-wizard ARGS="--only MX011-default-json-sliders --run"
+make mixer-wizard ARGS="--only MX012-variant-value-memory --run"
 make mixer-wizard ARGS="--tier T2"
 make mixer-wizard ARGS="--resume"
 node scripts/mixer-wizard.mjs --list
