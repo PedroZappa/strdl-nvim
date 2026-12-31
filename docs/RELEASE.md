@@ -760,6 +760,6 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] Required CI matrix green: run `52966324712` at `df85a52` (4/4 required
       jobs, after a macOS stable runner cancellation with no steps was resolved
       by `gh run rerun --failed`).
-- [ ] Annotated tag `v1.10.0` created on `main`, pushed, and published as the
-      GitHub release; each Git-mutating step requires explicit operator
-      approval.
+- [x] Annotated tag `v1.10.0` created on `main` at `a8a44f3`, pushed, and
+      published as the GitHub release; each Git-mutating step received explicit
+      operator approval.
