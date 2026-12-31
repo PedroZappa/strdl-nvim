@@ -717,10 +717,10 @@ test.run('active arrange section line is highlighted through the timeline', func
   highlight.setup({ enable = true, decorations = decorations, source_map = map })
   local rows = {}
   for index, line in ipairs(lines) do
-    if line:find('[4, intro]', 1, true) then rows.intro = index - 1 end
-    if line:find('[8, verse]', 1, true) then rows.verse = index - 1 end
-    if line:find('[8, chorus]', 1, true) then rows.chorus = index - 1 end
-    if line:find('[4, outro]', 1, true) then rows.outro = index - 1 end
+    if line:find('[4, introMix]', 1, true) then rows.intro = index - 1 end
+    if line:find('[8, verseMix]', 1, true) then rows.verse = index - 1 end
+    if line:find('[8, chorusMix]', 1, true) then rows.chorus = index - 1 end
+    if line:find('[4, outroMix]', 1, true) then rows.outro = index - 1 end
   end
   test.eq(highlight.ingest({ events = {}, time = 5, phase = 0, playing = true }),
     1, 'sparse passage still highlights the playing arrange section')

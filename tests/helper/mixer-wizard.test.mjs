@@ -57,7 +57,7 @@ export default [
     name: 'mixer-wizard tiers escalate from inspection to shared playback',
     fn() {
       assert.deepEqual(TIERS.map((tier) => tier.id), ['T1', 'T2', 'STRESS']);
-      assert.equal(CASES.length, 6, 'six mixer cases exist');
+      assert.equal(CASES.length, 12, 'twelve mixer cases exist');
       assert.equal(new Set(CASES.map((item) => item.id)).size, CASES.length);
       let previousTier = -1;
       let previousStep = 0;
@@ -100,10 +100,16 @@ export default [
         assert.ok(text.includes(':StrdlMixer'), `${testCase.id} names the command`);
       }
       const joined = CASES.map((item) => item.steps.join(' ')).join(' ');
-      for (const needle of [':StrdlMixer', '<leader>sP', '.bus(', '.busgain(',
-        '.dry(0)', 's("bus").n(', 'mixer.json', ':StrdlEval buffer', ':StrdlHush']) {
+      for (const needle of [':StrdlMixer', ':StrdlMixer toggle',
+        ':StrdlMixer studio static', ':StrdlMixerBus', '<leader>sP',
+        '.bus(', '.busgain(', '.dry(0)', 's("bus").n(', 'slider(', 'mixer.json',
+        ':StrdlEval buffer', ':StrdlHush']) {
         assert.ok(joined.includes(needle), `walk covers ${needle}`);
       }
+      const byId = new Map(CASES.map((item) => [item.id, item]));
+      assert.ok(byId.has('MX010-default-sliders'), 'default sliders case exists');
+      assert.ok(byId.has('MX011-default-json-sliders'),
+        'JSON default sliders case exists');
     },
   },
   {
@@ -112,7 +118,10 @@ export default [
       assert.deepEqual(selectCases({ only: 'MX003' }).map((item) => item.id),
         ['MX003-preset-swap']);
       assert.deepEqual(selectCases({ tier: 'T2' }).map((item) => item.id),
-        ['MX003-preset-swap', 'MX004-off-and-undo', 'MX005-project-preset']);
+        ['MX003-preset-swap', 'MX004-off-and-undo', 'MX005-project-preset',
+          'MX006-toggle-memory', 'MX007-live-send-sliders', 'MX008-add-bus',
+          'MX009-bus-slider-colors', 'MX010-default-sliders',
+          'MX011-default-json-sliders']);
       assert.deepEqual(selectCases({ resume: true }, new Set(['MX001-studio-apply']))
         .map((item) => item.id), CASES.slice(1).map((item) => item.id));
       assert.throws(() => selectCases({ only: 'missing' }), /no case matches --only/);

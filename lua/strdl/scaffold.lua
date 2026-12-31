@@ -3,9 +3,10 @@
 -- Owns the bounded template behind `:StrdlScaffold` / `<leader>sC` and the
 -- interactive setup behind `:StrdlScaffoldWizard` / `<leader>sW`. `M.generate`
 -- turns explicit, bounded options (root, mode, tempo, meter, motif style,
--- per-section instruments and optional drums/bass/synth layers) into plain
--- Strudel source with mini-notation motifs decoupled from voice bindings;
--- `M.configure` prompts for those options with Neovim's `vim.ui`. Edits are
+-- per-section instruments, optional drums/bass/synth layers and a built-in
+-- studio mixer) into plain Strudel source with mini-notation motifs decoupled
+-- from voice bindings; `M.configure` prompts for those options with `vim.ui`.
+-- Edits are
 -- explicit, bounded and undoable in one step, and never evaluate, grant consent
 -- or start a runtime. Choices are ephemeral per insert: no config is changed.
 ---@module 'strdl.scaffold'
@@ -110,6 +111,10 @@ local DENSITY_LAYERS = {
 --- Ordered density choices; `custom` uses the explicit layer prompt.
 ---@type string[]
 local DENSITIES = { 'sketch', 'duo', 'band', 'ensemble', 'custom' }
+
+--- Bounded mixer presets emitted inside a generated scaffold.
+---@type string[]
+local MIXER_CHOICES = { 'studio', 'off' }
 
 --- Ordered bundled starting styles.
 ---@type string[]
@@ -357,11 +362,11 @@ local HINT_LINE = '// try: .slow(2)  @0.5  ?0.6  !3  (3,8)  *<1 2>'
 
 --- Maximum accepted template size in bytes.
 ---@type integer
-local MAX_BYTES = 8192
+local MAX_BYTES = 32768
 
 --- Maximum accepted template line count.
 ---@type integer
-local MAX_LINES = 128
+local MAX_LINES = 256
 
 --- Minimum and maximum accepted tempo in BPM.
 ---@type integer
@@ -453,7 +458,7 @@ function M.defaults()
     motifs = 'simple', motif_arc = 'flat', arc = 'flat',
     style = 'custom', density = 'custom', hints = false, swing = false,
     cycles = cycles, instruments = instruments, layers = layers,
-    layer_patterns = layer_patterns, layer_voices = {},
+    layer_patterns = layer_patterns, layer_voices = {}, mixer = 'studio',
   }
 end
 
@@ -471,6 +476,7 @@ function M.options()
     styles = { unpack(STYLES) },
     layers = { unpack(LAYER_NAMES) },
     layer_choices = { unpack(LAYER_CHOICES) },
+    mixers = { unpack(MIXER_CHOICES) },
     beats_choices = { unpack(BEATS_CHOICES) },
     sections = { unpack(SECTIONS) },
     min_bpm = MIN_BPM, max_bpm = MAX_BPM,
@@ -510,7 +516,7 @@ function M.normalize_opts(opts)
     root = true, mode = true, bpm = true, beats_per_cycle = true,
     motifs = true, motif_arc = true, arc = true, style = true, density = true,
     cycles = true, instruments = true, layers = true, layer_patterns = true,
-    layer_voices = true, hints = true, swing = true,
+    layer_voices = true, hints = true, swing = true, mixer = true,
   }
   for key in pairs(opts) do
     if not allowed[key] then
@@ -561,6 +567,10 @@ function M.normalize_opts(opts)
   end
   result.hints = opts.hints == nil and defaults.hints or opts.hints
   result.swing = opts.swing == nil and result.swing or opts.swing
+  result.mixer = opts.mixer == nil and defaults.mixer or opts.mixer
+  if not vim.tbl_contains(MIXER_CHOICES, result.mixer) then
+    return nil, fail('invalid_options', 'unsupported scaffold mixer preset')
+  end
   result.root = opts.root == nil and defaults.root or opts.root
   result.mode = opts.mode == nil and defaults.mode or opts.mode
   result.motifs = opts.motifs == nil and result.motifs or opts.motifs
@@ -722,8 +732,10 @@ end
 --- Output carries `@strdl` metadata, `SCALE`/`BPM`/`BEATS` constants and
 --- `setcpm(BPM/BEATS)`, four mini-notation motif strings decoupled from
 --- per-section voice bindings, optional `drums`/`bass`/`synth` layer patterns
---- and bindings, named section expressions, and one `arrange` timeline. It
---- never evaluates or touches a runtime.
+--- and bindings, named section expressions, a marker-delimited `studio` mixer
+--- over the section tracks and one `arrange` timeline routed through those mix
+--- strips. `mixer = 'off'` omits the block. It never evaluates or touches a
+--- runtime.
 ---@param opts table|nil Bounded generator options (see `M.normalize_opts`).
 ---@return string[]|nil Generated lines, or nil on invalid options.
 ---@return table|nil `invalid_options` error with a reason.
@@ -859,12 +871,36 @@ function M.generate(opts)
     end
   end
   lines[#lines + 1] = ''
+  local arrange_at = #lines + 1
   lines[#lines + 1] = 'arrange('
   for index, section in ipairs(SECTIONS) do
     lines[#lines + 1] = '  [' .. cfg.cycles[index] .. ', ' .. section .. ']'
       .. (index < #SECTIONS and ',' or '')
   end
   lines[#lines + 1] = ')'
+  if cfg.mixer ~= 'off' then
+    local generated, gen_err = require('strdl.mixer').generate(lines, cfg.mixer, {})
+    if not generated then
+      return nil, fail('invalid_options', gen_err or 'scaffold mixer generation failed')
+    end
+    local out = { unpack(lines, 1, arrange_at - 1) }
+    for _, mixer_line in ipairs(generated.lines) do
+      out[#out + 1] = mixer_line
+    end
+    out[#out + 1] = ''
+    for row = arrange_at, #lines do
+      local line = lines[row]
+      for _, section in ipairs(SECTIONS) do
+        local mix_name = generated.mix_names[section]
+        if mix_name then
+          line = line:gsub('^(%s*%[%s*%d+%s*,%s*)' .. section .. '(%s*%])',
+            '%1' .. mix_name .. '%2')
+        end
+      end
+      out[#out + 1] = line
+    end
+    return out, nil
+  end
   return lines, nil
 end
 
@@ -1008,10 +1044,11 @@ local function valid_mixer_block(lines, index)
     return nil
   end
   local suffixes = require('strdl.effects').suffixes()
+  local max_lines = require('strdl.mixer').MAX_BLOCK_LINES
   local block = { lines[index] }
   local mixes = {}
   local in_stack = false
-  for row = index + 1, math.min(#lines, index + 48) do
+  for row = index + 1, math.min(#lines, index + max_lines - 1) do
     local line = lines[row]
     if line == '// @strdl mixer: end' and not in_stack then
       block[#block + 1] = line
@@ -1862,6 +1899,28 @@ function M.cycle_harmony(bufnr)
   return { bufnr = bufnr, changed = true, style = next_style }
 end
 
+--- Resolve the canonical section name for one `arrange` entry.
+---
+--- Mixer-generated `<name>Mix` / `<name>Mix<N>` strips play on behalf of their
+--- base bindings, so notices, the HUD and statuslines keep the base name.
+---@param lines string[] Buffer lines.
+---@param name string Token from an arrange entry.
+---@return string Canonical section name.
+---@private
+local function canonical_section(lines, name)
+  local base = name:match('^(%w+)Mix%d*$')
+  if not base then
+    return name
+  end
+  for _, line in ipairs(lines) do
+    if line:match('^const ' .. base .. ' = ')
+      or line:match('^let ' .. base .. ' = ') then
+      return base
+    end
+  end
+  return name
+end
+
 --- Parse the `arrange` timeline from a Strudel buffer.
 ---
 --- Read-only and tolerant of hand edits: returns the `[cycles, name]` pairs in
@@ -1881,7 +1940,7 @@ function M.arrange_sections(bufnr)
     local count = tonumber(cycles)
     if count and count >= 1 and count <= MAX_CYCLES then
       entries[#entries + 1] = {
-        cycles = count, name = name, start = start,
+        cycles = count, name = canonical_section(lines, name), start = start,
         row = index - 1, name_col = name_start - 1,
       }
       start = start + count
@@ -2027,7 +2086,7 @@ end
 ---
 --- Generates the provisional scaffold from the answers collected so far plus
 --- `choice`, then keeps the informative lines (metadata, constants, motifs,
---- voices, layers and sections) for the floating preview pane.
+--- voices, layers, sections and mixer) for the floating preview pane.
 ---@param step_key string Active prompt key, or `'confirm'`.
 ---@param choice string|nil Highlighted option or typed value.
 ---@param answers table Answers collected so far.
@@ -2039,7 +2098,7 @@ function M.preview_for_step(step_key, choice, answers)
   end
   local out = {}
   for _, line in ipairs(lines) do
-    if line ~= '' and not line:match('^// %-%-%-') and #out < 40 then
+    if line ~= '' and not line:match('^// %-%-%-') and #out < 64 then
       out[#out + 1] = line
     end
   end

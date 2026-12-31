@@ -1,7 +1,7 @@
 # ADR-0085: Upgrade LSP pin to `strudel-lsp-server@1.9.4`
 
 - **Status:** Accepted (2026-12-28). Coordinated LSP-side upgrade following the
-  `3.0.2` parser pin in [ADR-0084](0084-upgrade-parser-pin-to-3.0.2.md).
+  `3.0.2` parser pin in [ADR-0084](0084-upgrade-parser-pin-to-3.0.0.md).
 - **Date:** 2026-12-28
 - **Supersedes in part:** [ADR-0081](0081-upgrade-lsp-pin-to-1.8.0.md)
   (LSP pin `1.8.0` only; its frozen v1 capability contract remains in force).
@@ -10,7 +10,7 @@
   [ADR-0029](0029-upgrade-language-tooling-pins.md),
   [ADR-0067](0067-upgrade-lsp-and-parser-pins.md),
   [ADR-0081](0081-upgrade-lsp-pin-to-1.8.0.md),
-  [ADR-0084](0084-upgrade-parser-pin-to-3.0.2.md).
+  [ADR-0084](0084-upgrade-parser-pin-to-3.0.0.md).
 
 ## Context
 

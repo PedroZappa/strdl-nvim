@@ -104,7 +104,7 @@ function loadGeneratedPresets() {
     'local out = {}',
     'for _, name in ipairs(mixer.names()) do',
     '  local bufnr = vim.api.nvim_create_buf(false, true)',
-    '  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, scaffold.lines())',
+    '  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, (scaffold.generate({ mixer = "off" })))',
     '  local ok, err = mixer.apply(bufnr, name)',
     '  assert(ok, name .. ": " .. tostring(err))',
     "  out[#out + 1] = { name = name, code = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\\n') }",

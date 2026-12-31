@@ -283,6 +283,7 @@ local fake_api = {
   health_report = recorder('health_report'),
   checkhealth = recorder('checkhealth'),
   on_filetype = recorder('on_filetype'),
+  new_buffer = recorder('new_buffer'),
   metadata = recorder('metadata'),
   snippets = {
     pick = recorder('snippets.pick'),
@@ -427,7 +428,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio', 'StrdlGo',
     'StrdlToggleAutoEval', 'StrdlToggleSaveEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
     'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlSidebar', 'StrdlReference', 'StrdlVisual',
-    'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot', 'StrdlMetadata',
+    'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot', 'StrdlNew', 'StrdlMetadata',
     'StrdlBootstrap', 'StrdlInstallRuntime',
   }
   local registered = vim.api.nvim_get_commands({})
@@ -468,6 +469,8 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlPerf')
   vim.cmd('StrdlTutorial')
   vim.cmd('StrdlInfo')
+  vim.cmd('StrdlNew')
+  test.ok(calls.new_buffer ~= nil, 'StrdlNew reaches the API')
   vim.cmd('StrdlMetadata')
   test.ok(calls.metadata ~= nil, 'metadata command reaches the API')
   vim.cmd('StrdlHealth')
@@ -611,6 +614,87 @@ test.run('strdl.go stops the chain when a stage fails', function()
 
   test.eq(received, audio_err, 'go reports the audio failure')
   test.eq(table.concat(order, ','), 'start,audio', 'go skips eval after an audio failure')
+end)
+
+test.run('new_buffer opens an unnamed strudel buffer ready for scaffold and mixer', function()
+  local scaffold = require('strdl.scaffold')
+  local mixer = require('strdl.mixer')
+  local original_cwd = vim.fn.getcwd()
+  local eval_count = 0
+  local group = vim.api.nvim_create_augroup('StrdlNewBufferSpec', { clear = true })
+  vim.api.nvim_create_autocmd('User', {
+    group = group,
+    pattern = 'StrdlEvalPre',
+    callback = function() eval_count = eval_count + 1 end,
+  })
+  vim.cmd('enew!')
+  local bufnr = real_api.new_buffer()
+
+  test.eq(vim.api.nvim_get_current_buf(), bufnr, 'new buffer is current')
+  test.eq(vim.api.nvim_buf_get_name(bufnr), '', 'buffer has no file name yet')
+  test.eq(vim.bo[bufnr].buftype, '', 'buffer is a normal file buffer')
+  test.eq(vim.bo[bufnr].buflisted, true, 'buffer is listed')
+  test.eq(vim.bo[bufnr].filetype, 'strudel', 'buffer has the strudel filetype')
+
+  local scaffold_result, scaffold_err = scaffold.apply(bufnr, { row = 0 })
+  test.eq(scaffold_err, nil, 'scaffold accepts the unnamed buffer')
+  test.eq(scaffold_result.changed, true, 'scaffold inserts lines')
+
+  local mixer_result, mixer_err = mixer.apply(bufnr, 'studio')
+  test.eq(mixer_err, nil, 'mixer accepts the unnamed buffer')
+  test.eq(mixer_result.applied, true, 'mixer inserts a block')
+  local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.ok(joined:find(mixer.BEGIN_PREFIX, 1, true) ~= nil,
+    'mixer markers appear in the unnamed buffer')
+  test.eq(eval_count, 0, 'no evaluation was triggered')
+
+  vim.api.nvim_del_augroup_by_id(group)
+  vim.cmd('lcd ' .. vim.fn.fnameescape(original_cwd))
+  vim.cmd('enew!')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('new_buffer sets a window-local vault cwd for default saves', function()
+  local config = require('strdl.config')
+  local original_cwd = vim.fn.getcwd()
+  local original_env = vim.env.STRUDEL_VAULT_PATH
+  local vault = vim.fn.tempname() .. '-vault'
+  local env_dir = vim.fn.tempname() .. '-env-vault'
+  vim.fn.mkdir(vault, 'p')
+  vim.fn.mkdir(env_dir, 'p')
+  vim.env.STRUDEL_VAULT_PATH = env_dir
+  test.eq(config.setup({ workspace = { vault_dir = vault } }), true,
+    'vault_dir config validates')
+
+  local bufnr = real_api.new_buffer()
+  test.eq(vim.fn.getcwd(), vault, 'window cwd follows configured vault over env')
+  test.eq(vim.api.nvim_buf_get_name(bufnr), '', 'new buffer stays unnamed')
+  test.eq(vim.bo[bufnr].filetype, 'strudel', 'new buffer has the strudel filetype')
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'note("bd")' })
+  vim.cmd('write ' .. vim.fn.fnameescape('beat.strdl'))
+  test.eq(vim.fn.filereadable(vault .. '/beat.strdl'), 1,
+    'relative :w writes into the Strudel Vault')
+  test.eq(vim.fn.filereadable(env_dir .. '/beat.strdl'), 0,
+    'relative :w does not write into the env directory')
+
+  config.setup({})
+  vim.env.STRUDEL_VAULT_PATH = env_dir
+  local env_bufnr = real_api.new_buffer()
+  test.eq(vim.fn.getcwd(), env_dir, 'env vault is used when vault_dir is false')
+
+  vim.env.STRUDEL_VAULT_PATH = vim.fn.tempname() .. '-missing'
+  local missing_bufnr = real_api.new_buffer()
+  test.eq(vim.fn.getcwd(), env_dir, 'missing vault leaves cwd unchanged')
+  test.eq(vim.bo[missing_bufnr].filetype, 'strudel', 'buffer still opens when vault is missing')
+
+  vim.cmd('lcd ' .. vim.fn.fnameescape(original_cwd))
+  vim.env.STRUDEL_VAULT_PATH = original_env
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+  vim.api.nvim_buf_delete(env_bufnr, { force = true })
+  vim.api.nvim_buf_delete(missing_bufnr, { force = true })
+  vim.fn.delete(vault, 'rf')
+  vim.fn.delete(env_dir, 'rf')
 end)
 
 test.finish()

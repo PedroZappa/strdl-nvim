@@ -33,9 +33,34 @@ const verse = stack(n(verseNotes).scale(SCALE).sound(verseVoice), bass, synth, c
 const chorus = stack(n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), bass, synth, chords)
 const outro = stack(n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), bass, synth, chords)
 
+// @strdl mixer: begin studio
+const introMix = stack(
+  intro.gain(slider(0.65, 0, 1, 0.05)),
+  intro.bus(1).busgain(slider(0.2, 0, 1, 0.05)).dry(0),
+  intro.bus(2).busgain(slider(0.15, 0, 1, 0.05)).dry(0)
+)
+const verseMix = stack(
+  verse.gain(slider(0.6, 0, 1, 0.05)),
+  verse.bus(1).busgain(slider(0.15, 0, 1, 0.05)).dry(0),
+  verse.bus(2).busgain(slider(0.25, 0, 1, 0.05)).dry(0)
+)
+const chorusMix = stack(
+  chorus.gain(slider(0.45, 0, 1, 0.05)),
+  chorus.bus(1).busgain(slider(0.25, 0, 1, 0.05)).dry(0),
+  chorus.bus(2).busgain(slider(0.3, 0, 1, 0.05)).dry(0)
+)
+const outroMix = stack(
+  outro.gain(slider(0.65, 0, 1, 0.05)),
+  outro.bus(1).busgain(slider(0.15, 0, 1, 0.05)).dry(0),
+  outro.bus(2).busgain(slider(0.2, 0, 1, 0.05)).dry(0)
+)
+s("bus").n(1).delay(slider(0.5, 0.1, 1, 0.05)).delayfeedback(slider(0.4, 0, 0.8, 0.05)).room(slider(0.4, 0, 1, 0.05))
+s("bus").n(2).room(slider(0.8, 0, 1, 0.05)).roomsize(slider(4, 1, 10, 0.5)).delay(slider(0.25, 0, 0.75, 0.05))
+// @strdl mixer: end
+
 arrange(
-  [4, intro],
-  [8, verse],
-  [8, chorus],
-  [4, outro]
+  [4, introMix],
+  [8, verseMix],
+  [8, chorusMix],
+  [4, outroMix]
 )

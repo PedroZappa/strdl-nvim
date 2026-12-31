@@ -16,8 +16,9 @@ intact and never exposing arbitrary user code.
 
 ## Authoritative runtime evidence
 
-The pinned `@strudel/web` bundle (`runtime-helper/public/vendor/@strudel/web/dist/index.js`)
-and offline reference (`lua/strdl/data/reference.json`) establish:
+The pinned `@strudel/web` bundle
+(`runtime-helper/public/vendor/@strudel/web/dist/index.js`) and offline
+reference (`lua/strdl/data/reference.json`) establish:
 
 - `Pattern#bus(number)` sends a pattern to `getBus(id)` with gain from
   `Pattern#busgain(number)` (`postgain multiplier prior to sending`).

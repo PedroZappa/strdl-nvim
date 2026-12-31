@@ -560,6 +560,8 @@ require('strdl').setup({
     config_file = '.strdl/config.json', -- data only; no Lua execution
     sample_root = 'samples', -- local browsing root, relative to the project root
     store_state = true, -- false disables recents/favorites storage
+    -- false = STRUDEL_VAULT_PATH, then ~/C0D3/STRUDEL/strudel.vault
+    vault_dir = false,
   },
 
   session = { persist = false }, -- opt-in local session state

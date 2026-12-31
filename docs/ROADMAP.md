@@ -108,42 +108,10 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
         bump here.
   - [ ] **Agent:** Exercise formatting and `K(...)` diagnostics after the bump.
 
-#### R-147 — Global mixer preset with per-instrument sends (P2, Proposed)
-
-- **Problem:** `:StrdlEffect` appends one vetted effect suffix to one
-  instrument ([ADR-0089](adr/0089-formatted-effect-preview.md),
-  `lua/strdl/effects.lua`, `lua/strdl/effects_apply.lua`). That is a
-  per-instrument insert chain, not a DAW-style mixer: there is no named global
-  preset, no shared effect bus, and no way to send several instruments to the
-  same chain at different levels without duplicating effect code per binding.
-- **Outcome:** an opt-in, extensible global mixer preset that declares named
-  global effect-chain buses (for example delay, hall, saturation) and assigns
-  each instrument an independent send level per bus, including zero (dry).
-  One preset must drive multiple instruments at different send degrees on the
-  same bus, while the current single-instrument chain workflow stays intact.
-  User extension stays bounded to vetted chains, never arbitrary user code.
-- **Dependencies / decisions:** pinned Strudel and hidden-runtime evidence for
-  shared Web Audio bus routing versus parallel stem composition (no invented
-  upstream send API); an ADR choosing the bus model, preset storage and
-  extension format, and `config_version = 1` compatibility
-  ([`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md), ADR-0008, ADR-0012, ADR-0023);
-  opt-in wizard coverage in [`MIXER_MANUAL.md`](MIXER_MANUAL.md).
-- **Exit criteria:**
-  - [x] **Operator:** Approve the mixer architecture ADR (bus model, preset
-        extension format, config contract) before implementation (ADR-0094,
-        2026-12-30).
-  - [x] **Agent:** Record authoritative pinned-runtime evidence and the bus
-        choice in that ADR; verify no speculative Strudel send API is exposed.
-  - [x] **Agent:** Implement the preset and per-instrument sends with vetted
-        chains only, adding deterministic specs, the opt-in real-engine check
-        and opt-in human wizard cases via `scripts/menu.mjs`.
-  - [x] **Agent:** Verify no regression in `:StrdlEffect`, slider sync, audio
-        consent gating and `NO_COLOR=1 make verify`; record exact commands and
-        results (1317/1317 checks, `make real-mixer` 6/6).
-  - [ ] **Operator:** Walk `make mixer-wizard` (6 cases) and record verdicts
-        before closing R-147.
-
 ## Completed records
+
+- R-147 — Global mixer preset with per-instrument sends (Done 2026-12-30):
+  [`ROADMAP-2026-12-30-r147.md`](archive/ROADMAP-2026-12-30-r147.md).
 
 - R-142 — Measure live-coding responsiveness (Done 2026-12-29):
   [`ROADMAP-2026-12-29-r142.md`](archive/ROADMAP-2026-12-29-r142.md).

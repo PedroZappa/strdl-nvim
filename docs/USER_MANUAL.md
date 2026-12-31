@@ -708,6 +708,14 @@ effect method (such as `lpf` or `gain`) so the bars are easy to tell apart
 events outside a slider pass through to normal editing, buffer text is never
 modified, and `slider.set` validation is unchanged.
 
+In an active mixer, bus chain and send-stem bars take a dedicated theme-linked
+highlight (`StrdlSlider<Effect>`, such as `StrdlSliderDub` or
+`StrdlSliderSpace`), so each effect bus added with `:StrdlMixerBus` is
+recognisable at a glance (ADR-0096). Distortion and modulation buses (`acid`,
+`lofi`, `pulse`, `tape`) share the purple `Statement` link, while dry-stem
+`.gain(...)` bars use `StrdlSliderWarm` (ADR-0097). Sliders outside a mixer keep
+`StrdlSlider`; override any group with `:highlight StrdlSliderDub guifg=...`.
+
 ### 8.3 Visual commands and status
 
 - `:StrdlVisual on|off|toggle` enables, disables, or toggles inline image
@@ -905,15 +913,32 @@ header in one undo step: the prompts are prefilled from existing values, an
 empty `tags` or `description` is omitted, cancellation changes nothing, and no
 code is evaluated.
 
+To start a new composition before choosing a file name, `:StrdlNew` opens a
+fresh unnamed, listed buffer with `filetype=strudel` in the current window and
+sets the window-local working directory to the Strudel Vault (`:lcd`), so
+`:w <name>.strdl` saves there by default. The vault path comes from
+`workspace.vault_dir`, `STRUDEL_VAULT_PATH`, or
+`~/C0D3/STRUDEL/strudel.vault`; if the directory is missing, a non-modal
+warning is shown and the working directory stays unchanged. Scaffolding and
+mixer commands work there immediately; the command refuses to abandon a
+modified buffer and never evaluates or writes a file.
+
 For a multi-section composition, `:StrdlScaffold` or `<leader>sC` inserts a
 C major, 120 BPM template at the cursor in one undo step: `@strdl` metadata,
 `SCALE` / `BPM` / `BEATS` constants with `setcpm(BPM/BEATS)`, four decoupled
 mini-notation `introNotes` / `verseNotes` / `chorusNotes` / `outroNotes`
 strings, four separate `introVoice` / `verseVoice` / `chorusVoice` /
-`outroVoice` instrument bindings, four named section expressions, and one
-`arrange([cycles, section], ...)` timeline. Mini-notation patterns are plain
-strings on their own lines, so rewriting a motif never means editing inside
-`n(...)`, `.scale(...)` or `stack(...)`. For another key or tempo,
+`outroVoice` instrument bindings, four named section expressions, a
+marker-delimited `studio` mixer (`// @strdl mixer: begin studio` ... `end`)
+with dry-compensated `introMix` / `verseMix` / `chorusMix` / `outroMix` strips
+sending to shared `dub` delay and `space` hall buses (`s("bus").n(1)` and
+`s("bus").n(2)`), and one `arrange([cycles, sectionMix], ...)` timeline routed
+through those strips. The mixer uses the same built-in `studio` preset as
+`:StrdlMixer`: swap it with `:StrdlMixer warm`, add buses with
+`:StrdlMixerBus`, or remove it with `:StrdlMixer off` (which restores bare
+`arrange` section names). Mini-notation patterns are plain strings on their
+own lines, so rewriting a motif never means editing inside `n(...)`,
+`.scale(...)` or `stack(...)`. For another key or tempo,
 `:StrdlScaffoldWizard` or `<leader>sW` uses Neovim prompts for root note,
 scale mode, motif style, BPM, beats per cycle (4 = 4/4), section cycle counts,
 per-section instruments and optional `drums`, `bass` and `synth` layers (each
@@ -992,8 +1017,9 @@ library (`acid`, `dub`, `lofi`, `panned`, `pluck`, `pulse`, `space`, `tape`,
 `warm`) with a formatted preview showing the target and variant, the resulting
 assignment with one chained call per line, and a table of slider values, ranges
 and steps for slider variants (ADR-0089); `<Tab>` toggles between the static
-and slider variants. Passing `static` or `sliders` selects
-the variant explicitly, and `:StrdlEffect clear` removes the active chain.
+and slider variants. `sliders` is the default; passing `static` or `sliders`
+selects the variant explicitly, and `:StrdlEffect clear` removes the active
+chain.
 Re-applying the same chain and variant removes the effect line; a different
 chain swaps the single effect slot. The active effect is remembered by base
 expression and variable name, so toggling still works after hand-editing a
@@ -1013,23 +1039,32 @@ command, picker and sliders; see
 
 `:StrdlMixer [preset|off|toggle] [static|sliders]` or `<leader>sP` applies an
 opt-in global mixer using the pinned Strudel `bus`, `busgain`, `dry` and
-`s("bus")` controls (ADR-0094, ADR-0095). Built-in presets are `dry`, `studio`
-and `warm`; `toggle` removes the block and restores its remembered preset,
-variant and live bus slider values on the next call, while `off` removes it
+`s("bus")` controls (ADR-0094, ADR-0095, ADR-0099). Built-in presets are
+`dry`, `studio` and `warm`; generated `:StrdlScaffold` templates embed the
+sliders `studio` mixer; `toggle` removes the block and restores its
+remembered preset, variant and live bus slider values on the next call, while
+`off` removes it
 and keeps the same memory. No preset name refreshes an active block after
 tracks are added or removed, or restores the remembered setting when none is
 active. Any apply, swap or removal is one undo step without evaluating or
-starting a set. The optional `static` or `sliders` variant renders bus chains,
-dry stem gains and send `busgain` levels with fixed values or live bounded
-`slider(...)` calls (keeping `.dry(0)` fixed on send stems); long slider lines
+starting a set. `sliders` is the default variant; `static` renders fixed values.
+The variant renders bus chains, dry stem gains and send `busgain` levels with
+fixed values or live bounded `slider(...)` calls (keeping `.dry(0)` fixed on
+send stems); long slider lines
 place unnamed bars on one aligned virtual row below their definition, and each
-send stem carries EOL virtual text naming its bus effect chain. Each sent
+send stem carries EOL virtual text naming its bus effect chain. Each audio
 instrument gets a `const <name>Mix = stack(...)` definition with a
-dry-compensated stem
-and one `<var>.bus(id).busgain(level).dry(0)` stem per nonzero send in buffer
-declaration order, `arrange` entries reference those mix patterns so only the
+dry-compensated stem and one `<var>.bus(id).busgain(level).dry(0)` stem per
+nonzero send (unsent instruments get a dry-only `.gain(1)` stem) in buffer
+declaration order. `arrange` entries reference those mix patterns so only the
 arranged section plays, and each bus renders its vetted chain once via
 `s("bus").n(id)<chain>`.
+
+`:StrdlMixerBus [effect]` adds a vetted effect bus on top of the active preset
+(no argument opens the fuzzy effect picker over `strdl.effects`) and wires
+every audio instrument to it at `0.25` with dry compensation; the default
+`studio` mixer is created first when none is active, and added buses survive
+refresh, swap and toggle within the buffer (bus cap 16).
 
 Projects can add bounded presets in `.strdl/mixer.json` with a `presets`
 object mapping a preset name to `{ "buses": [{ "name", "chain", "variant"? }],
@@ -1823,8 +1858,9 @@ The complete, authoritative default schema and migration notes are in
 | `:Strdl` | Dashboard/overview of session, consent, and visual state |
 | `:StrdlInfo` | Show buffer, parser, LSP, runtime, and visual state in the read-only `strdl://info` scratch buffer |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, `mini`, or `buffer` |
+| `:StrdlNew` | Open a new unnamed Strudel buffer aimed at the Strudel Vault for `:w` |
 | `:StrdlMetadata` | Insert or update the `@strdl` metadata header in the current buffer |
-| `:StrdlScaffold` | Insert the C major / 120 BPM intro/verse/chorus/outro `arrange` scaffold at the cursor |
+| `:StrdlScaffold` | Insert the C major / 120 BPM intro/verse/chorus/outro `arrange` scaffold with a studio mixer at the cursor |
 | `:StrdlScaffoldWizard` | Prompt for key, mode, motif style, tempo, meter, instruments and optional layers, then insert |
 | `:StrdlScaffoldRetune` | Retune key and tempo of an existing scaffold without editing its motifs |
 | `:StrdlScaffoldTempo {bpm}` | Set only the scaffold BPM constant without prompts |

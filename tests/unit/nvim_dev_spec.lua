@@ -83,4 +83,46 @@ test.run('nvim-dev overrides the published plugin after a manager-style rtp rese
     'published plugin/strdl.lua cannot set up with defaults first')
 end)
 
+--- Simulate a plugin manager whose Lua loader resolves strdl.* from an older
+--- installed checkout, then verify every submodule still comes from this tree.
+test.run('nvim-dev overrides manager Lua loaders for strdl submodules', function()
+  local published = portable_path(vim.fn.tempname())
+  vim.fn.mkdir(published .. '/lua/strdl', 'p')
+  local stale = assert(io.open(published .. '/lua/strdl/slider.lua', 'w'))
+  stale:write('local M = {}\nfunction M.refresh() end\nreturn M\n')
+  stale:close()
+
+  local init_file = vim.fn.tempname() .. '.lua'
+  local init = assert(io.open(init_file, 'w'))
+  init:write(table.concat({
+    'local published = os.getenv("STRDL_PUBLISHED_DIR")',
+    'table.insert(package.loaders, 2, function(modname)',
+    '  if not modname:find("^strdl%.") then return nil end',
+    '  local path = published .. "/lua/" .. modname:gsub("%.", "/") .. ".lua"',
+    '  if vim.fn.filereadable(path) == 1 then return assert(loadfile(path)) end',
+    'end)',
+    'require("strdl").setup({ config_version = 1 })',
+  }, '\n'))
+  init:close()
+
+  local check = table.concat({
+    "lua local s = require('strdl.slider');",
+    "print('DEV_SLIDER=' .. tostring(debug.getinfo(s.refresh, 'S').source));",
+    "print('DEV_LIVE=' .. type(s.live_values))",
+  }, '')
+  local result = vim.system({
+    'sh', root .. '/scripts/nvim-dev.sh', '--headless', '-u', init_file,
+    '-c', check, '-c', 'qa!',
+  }, { text = true, env = { STRDL_PUBLISHED_DIR = published } }):wait()
+  vim.fn.delete(init_file)
+  vim.fn.delete(published, 'rf')
+  local output = portable_path(result.stdout .. result.stderr)
+
+  test.eq(result.code, 0, 'dev Neovim launch succeeds')
+  test.ok(output:find('DEV_SLIDER=@' .. portable_path(root) .. '/lua/strdl/slider.lua', 1, true) ~= nil,
+    'slider submodule comes from the dev checkout, not the manager loader: ' .. output)
+  test.ok(output:find('DEV_LIVE=function', 1, true) ~= nil,
+    'checkout-only API is available on the loaded submodule: ' .. output)
+end)
+
 test.finish()

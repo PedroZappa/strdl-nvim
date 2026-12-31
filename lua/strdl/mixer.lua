@@ -13,12 +13,16 @@ local effects = require('strdl.effects')
 
 M.BEGIN_PREFIX = '// @strdl mixer: begin '
 M.END_MARK = '// @strdl mixer: end'
-M.MAX_BUSES = 4
+M.MAX_BUSES = 16
 M.MAX_INSTRUMENTS = 8
-M.MAX_SENDS = 32
+M.MAX_SENDS = 128
 M.MAX_PRESETS = 16
+--- Default rendering variant when no explicit variant is requested.
+M.DEFAULT_VARIANT = 'sliders'
+--- Default send level for effect buses added via `M.add_bus`.
+M.DEFAULT_EXTRA_SEND = 0.25
 M.MAX_FILE_BYTES = 65536
-M.MAX_BLOCK_LINES = 48
+M.MAX_BLOCK_LINES = 192
 
 local BUILTIN = {
   studio = {
@@ -30,7 +34,7 @@ local BUILTIN = {
       intro = { delay = 0.2, hall = 0.15 },
       verse = { delay = 0.15, hall = 0.25 },
       chorus = { delay = 0.25, hall = 0.3 },
-      outro = { hall = 0.2 },
+      outro = { delay = 0.15, hall = 0.2 },
     },
   },
   warm = {
@@ -245,6 +249,30 @@ local function block_variant(lines, start_row, stop_row)
   return 'static'
 end
 
+--- Map numeric bus ids in the active mixer block to vetted effect names.
+---
+--- Only bus chains inside the marker-delimited block are inspected. Names
+--- resolve through `strdl.effects` so static and slider variants share one
+--- identity; edited chains fall back to their first effect method.
+---@param lines string[] Buffer lines.
+---@return table<number,string> Effect name per numeric bus id.
+function M.bus_effects(lines)
+  local start_row, stop_row = block_bounds(lines)
+  if not start_row then return {} end
+  local buses = {}
+  for row = start_row + 1, stop_row - 1 do
+    local id, suffix = lines[row]:match('^s%("bus"%)%.n%((%d+)%)(.+)$')
+    if id then
+      local name = effects.effect_of(suffix)
+        or suffix:match('^%.([%w_]+)%s*%(')
+      if name then
+        buses[tonumber(id)] = name
+      end
+    end
+  end
+  return buses
+end
+
 --- Map tracked slider ids inside a mixer block to stable positional keys.
 ---
 --- Keys identify dry stems (`dry:<instrument>`), send stems
@@ -381,6 +409,30 @@ local function rewrite_arrange(lines, mix_names)
   return out
 end
 
+--- Map generated `<name>Mix<N>?` arrange entries back to their base bindings.
+---
+--- Used when a buffer already carries a mixer block (for example a scaffold
+--- generated with the built-in studio mixer) so `off` restores valid arrange
+--- entries instead of dangling mix names.
+---@param lines string[] Buffer lines.
+---@param block_start number|nil Zero-based first row of the active block.
+---@param block_stop number|nil Exclusive zero-based last row of the block.
+---@return table<string,string> Base binding name per generated mix name.
+---@private
+local function bare_mix_names(lines, block_start, block_stop)
+  local out = {}
+  for index, line in ipairs(lines) do
+    if not (block_start and index - 1 >= block_start and index < block_stop) then
+      local var = line:match('^const ([%w_]+) = ')
+        or line:match('^let ([%w_]+) = ')
+      if var then
+        out[var .. 'Mix'] = var
+      end
+    end
+  end
+  return out
+end
+
 --- Snapshot the original arrange block for later swaps and removal.
 ---@param bufnr bufnr Target buffer.
 ---@param lines string[] Current buffer lines.
@@ -394,10 +446,9 @@ local function remember_arrange(bufnr, lines)
   end
   local snapshot = vim.b[bufnr].strdl_mixer_arrange
   if not snapshot or #snapshot.lines ~= (last - first + 1) then
-    local section_lines = {}
-    for row = first, last do
-      section_lines[#section_lines + 1] = lines[row]
-    end
+    local start_row, stop_row = block_bounds(lines)
+    local section_lines = rewrite_arrange(vim.list_slice(lines, first, last),
+      start_row and bare_mix_names(lines, start_row, stop_row) or {})
     snapshot = { lines = section_lines }
     vim.b[bufnr].strdl_mixer_arrange = snapshot
   end
@@ -425,47 +476,114 @@ end
 ---@return nil Nothing; joined to the preceding buffer change for undo.
 ---@private
 local function restore_arrange(bufnr)
-  local snapshot = vim.b[bufnr].strdl_mixer_arrange
-  if not snapshot then return end
   local current = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local first, last = arrange_bounds(current)
-  if first and #snapshot.lines == (last - first + 1) then
+  local snapshot = vim.b[bufnr].strdl_mixer_arrange
+  local replacement = snapshot and snapshot.lines or nil
+  if not replacement and first then
+    replacement = rewrite_arrange(vim.list_slice(current, first, last),
+      bare_mix_names(current))
+  end
+  if first and replacement and #replacement == (last - first + 1) then
     vim.cmd('silent! undojoin')
-    vim.api.nvim_buf_set_lines(bufnr, first - 1, last, false, snapshot.lines)
+    vim.api.nvim_buf_set_lines(bufnr, first - 1, last, false, replacement)
   end
   vim.b[bufnr].strdl_mixer_arrange = nil
 end
 
+--- Check whether a declared binding is referenced by the arrange block, either
+--- directly or through a generated `<name>Mix` / `<name>Mix<N>` strip.
+---@param name string Declared binding name.
+---@param arranged table<string,boolean> Tokens found inside the arrange block.
+---@return boolean True when the binding plays in an arrange section.
+---@private
+local function arranged_binding(name, arranged)
+  if arranged[name] then return true end
+  local prefix = vim.pesc(name) .. 'Mix'
+  for token in pairs(arranged) do
+    if token:match('^' .. prefix .. '%d*$') then return true end
+  end
+  return false
+end
+
+--- Collect audio instrument bindings in buffer declaration order.
+---
+--- Prefers names referenced by `arrange(...)` sections (the tracks that
+--- actually play), including generated `<name>Mix` strips, plus declared names
+--- with explicit sends in the preset. Non-arranged buffers fall back to
+--- pattern-expression initializers rather than literal constants such as
+--- `SCALE`.
+---@param lines string[] Buffer lines.
+---@param preset table Validated preset.
+---@param declared string[] Declared binding names in order.
+---@param initializers table<string,string> Initializer expression per binding.
+---@return string[] Audio binding names in declaration order.
+---@private
+local function audio_bindings(lines, preset, declared, initializers)
+  local first, last = arrange_bounds(lines)
+  if first then
+    local arranged = {}
+    for row = first, last do
+      for name in lines[row]:gmatch('[%w_]+') do
+        arranged[name] = true
+      end
+    end
+    local out = {}
+    for _, name in ipairs(declared) do
+      if arranged_binding(name, arranged) or preset.sends[name] then
+        out[#out + 1] = name
+      end
+    end
+    return out
+  end
+  local out = {}
+  for _, name in ipairs(declared) do
+    local expr = initializers[name] or ''
+    local pattern = expr:find('%.sound%(') or expr:find('%.n%(')
+      or expr:find('%.gain%(') or expr:find('%.bus%(')
+      or expr:match('^%s*[%w_]+%s*%(') ~= nil
+    if preset.sends[name] or pattern then
+      out[#out + 1] = name
+    end
+  end
+  return out
+end
+
 --- Build the marker-delimited mixer lines for one validated preset.
 ---
---- Each sent instrument gets a `const <name>Mix = stack(...)` definition with
---- its dry-compensated stem and one `.bus(id)` stem per nonzero send in buffer
---- declaration order; `arrange` entries reference those definitions instead of
---- playing top-level stems. One `s("bus").n(id)<chain>` per bus renders once.
---- The `sliders` variant replaces dry and send numeric levels with bounded
---- `slider(...)` calls while keeping `.dry(0)` fixed.
+--- Every audio instrument gets a `const <name>Mix = stack(...)` definition
+--- in buffer declaration order: sent instruments receive a dry-compensated
+--- stem and one `.bus(id)` stem per nonzero send, while unsent instruments
+--- receive a dry-only `.gain(1)` stem. `arrange` entries reference those
+--- definitions instead of playing top-level stems. One `s("bus").n(id)<chain>`
+--- per bus renders once. The `sliders` variant replaces dry and send numeric
+--- levels with bounded `slider(...)` calls while keeping `.dry(0)` fixed.
 ---@param lines string[] Existing buffer lines for binding discovery.
 ---@param name string Preset name for the begin marker.
 ---@param preset table Validated preset.
----@param variant string|nil `'static'` or `'sliders'`; nil uses each bus's variant.
+---@param variant string|nil `'static'` or `'sliders'`; nil uses each bus's
+---   variant or `M.DEFAULT_VARIANT`.
 ---@return string[] Generated block lines.
 ---@return number Number of send stems emitted.
 ---@return table<string,string> Mix pattern name per instrument.
 ---@private
 local function build_block(lines, name, preset, variant)
   local declared = {}
+  local initializers = {}
   local bound = {}
   local block_start, block_stop = block_bounds(lines)
   for index, line in ipairs(lines) do
     if not (block_start and index - 1 >= block_start and index < block_stop) then
-      local var = line:match('^const ([%w_]+) = ')
-        or line:match('^let ([%w_]+) = ')
+      local var, expr = line:match('^const ([%w_]+) = (.+)$')
+        or line:match('^let ([%w_]+) = (.+)$')
       if var and not bound[var] then
         bound[var] = true
         declared[#declared + 1] = var
+        initializers[var] = expr
       end
     end
   end
+  local instruments = audio_bindings(lines, preset, declared, initializers)
   local bus_ids = {}
   for index, bus in ipairs(preset.buses) do
     bus_ids[bus.name] = index
@@ -476,52 +594,59 @@ local function build_block(lines, name, preset, variant)
   --- Render live slider calls for dry and send levels under the sliders variant.
   ---@param value number Bounded 0..1 level.
   ---@return string Numeric literal or bounded `slider(...)` expression.
+  local stem_variant = variant or M.DEFAULT_VARIANT
   local function level_expr(value)
-    if variant == 'sliders' then
+    if stem_variant == 'sliders' then
       return 'slider(' .. fmt(value) .. ', 0, 1, 0.05)'
     end
     return fmt(value)
   end
-  for _, instrument in ipairs(declared) do
-    if preset.sends[instrument] then
-      local total, active = 0, {}
+  local strips = 0
+  for _, instrument in ipairs(instruments) do
+    if strips >= M.MAX_INSTRUMENTS then break end
+    local total, active = 0, {}
+    local send_map = type(preset.sends[instrument]) == 'table'
+      and preset.sends[instrument] or nil
+    if send_map then
       for _, bus in ipairs(preset.buses) do
-        local level = tonumber(preset.sends[instrument][bus.name])
+        local level = tonumber(send_map[bus.name])
         if level and level > 0 then
           total = total + level
           active[#active + 1] = { id = bus_ids[bus.name], level = level }
           send_count = send_count + 1
         end
       end
-      if #active > 0 then
-        local stems = {}
-        local dry = math.max(0, 1 - total)
-        if dry > 0 then
-          stems[#stems + 1] = '  ' .. instrument .. '.gain(' .. level_expr(dry) .. ')'
-        end
-        for _, send in ipairs(active) do
-          stems[#stems + 1] = string.format('  %s.bus(%d).busgain(%s).dry(0)',
-            instrument, send.id, level_expr(send.level))
-        end
-        local mix_var = instrument .. 'Mix'
-        local suffix = 2
-        while bound[mix_var] do
-          mix_var = instrument .. 'Mix' .. tostring(suffix)
-          suffix = suffix + 1
-        end
-        bound[mix_var] = true
-        mix_names[instrument] = mix_var
-        out[#out + 1] = 'const ' .. mix_var .. ' = stack('
-        for index, stem in ipairs(stems) do
-          out[#out + 1] = stem .. (index < #stems and ',' or '')
-        end
-        out[#out + 1] = ')'
-      end
     end
+    local stems = {}
+    if #active > 0 then
+      local dry = math.max(0, 1 - total)
+      if dry > 0 then
+        stems[#stems + 1] = '  ' .. instrument .. '.gain(' .. level_expr(dry) .. ')'
+      end
+      for _, send in ipairs(active) do
+        stems[#stems + 1] = string.format('  %s.bus(%d).busgain(%s).dry(0)',
+          instrument, send.id, level_expr(send.level))
+      end
+    else
+      stems[#stems + 1] = '  ' .. instrument .. '.gain(' .. level_expr(1) .. ')'
+    end
+    local mix_var = instrument .. 'Mix'
+    local suffix = 2
+    while bound[mix_var] do
+      mix_var = instrument .. 'Mix' .. tostring(suffix)
+      suffix = suffix + 1
+    end
+    bound[mix_var] = true
+    mix_names[instrument] = mix_var
+    strips = strips + 1
+    out[#out + 1] = 'const ' .. mix_var .. ' = stack('
+    for index, stem in ipairs(stems) do
+      out[#out + 1] = stem .. (index < #stems and ',' or '')
+    end
+    out[#out + 1] = ')'
   end
   for index, bus in ipairs(preset.buses) do
-    local use_sliders = variant == 'sliders'
-      or (variant == nil and bus.variant == 'sliders')
+    local use_sliders = (variant or bus.variant or M.DEFAULT_VARIANT) == 'sliders'
     local chain = effects.chain(bus.chain, use_sliders)
     if chain then
       out[#out + 1] = 's("bus").n(' .. tostring(index) .. ')' .. chain
@@ -529,6 +654,84 @@ local function build_block(lines, name, preset, variant)
   end
   out[#out + 1] = M.END_MARK
   return out, send_count, mix_names
+end
+
+--- Merge buffer-added effect buses into a resolved preset.
+---
+--- Every audio binding in `lines` receives `M.DEFAULT_EXTRA_SEND` into each
+--- added bus; dry compensation in `build_block` keeps total gain bounded.
+---@param preset table Resolved preset table.
+---@param extra string[]|nil Vetted effect chain names to append.
+---@param lines string[] Buffer lines for audio binding discovery.
+---@return table Preset with extra buses and sends.
+---@private
+local function merge_extra_buses(preset, extra, lines)
+  if type(extra) ~= 'table' or #extra == 0 then return preset end
+  local merged = copy_preset(preset)
+  local used = {}
+  for _, bus in ipairs(merged.buses) do
+    used[bus.name] = true
+  end
+  local declared, initializers, bound = {}, {}, {}
+  local block_start, block_stop = block_bounds(lines)
+  for index, line in ipairs(lines) do
+    if not (block_start and index - 1 >= block_start and index < block_stop) then
+      local var, expr = line:match('^const ([%w_]+) = (.+)$')
+        or line:match('^let ([%w_]+) = (.+)$')
+      if var and not bound[var] then
+        bound[var] = true
+        declared[#declared + 1] = var
+        initializers[var] = expr
+      end
+    end
+  end
+  local instruments = audio_bindings(lines, merged, declared, initializers)
+  for _, effect in ipairs(extra) do
+    if #merged.buses >= M.MAX_BUSES or not effects.get(effect) then break end
+    local bus_name = effect .. 'Bus'
+    local suffix = 2
+    while used[bus_name] do
+      bus_name = effect .. 'Bus' .. tostring(suffix)
+      suffix = suffix + 1
+    end
+    used[bus_name] = true
+    merged.buses[#merged.buses + 1] = { name = bus_name, chain = effect }
+    for _, instrument in ipairs(instruments) do
+      merged.sends[instrument] = merged.sends[instrument] or {}
+      merged.sends[instrument][bus_name] = M.DEFAULT_EXTRA_SEND
+    end
+  end
+  return merged
+end
+
+--- Generate the marker-delimited mixer block for one named preset over `lines`.
+---
+--- Resolves built-in or bounded JSON presets, merges any `extra_buses`,
+--- validates the preset and builds static or slider stems. Never mutates a
+--- buffer. Shared by `M.apply` and `strdl.scaffold.generate`.
+---@param lines string[] Buffer lines for audio binding discovery.
+---@param name string|nil Preset name; nil uses `opts.default` or `'studio'`.
+---@param opts table|nil Options for `M.preset`, `variant` and `extra_buses`.
+---@return table|nil Result `{ lines, sends, mix_names, name, buses }`, or nil.
+---@return string|nil Error message when the preset or variant is invalid.
+function M.generate(lines, name, opts)
+  local variant = type(opts) == 'table' and opts.variant or nil
+  if variant ~= nil and variant ~= 'static' and variant ~= 'sliders' then
+    return nil, 'mixer variant must be static or sliders'
+  end
+  local resolved, preset, err = M.preset(name, opts)
+  if not preset then
+    return nil, err
+  end
+  local extra = type(opts) == 'table' and opts.extra_buses or nil
+  preset = merge_extra_buses(preset, extra, lines)
+  local valid, valid_err = M.validate_preset(preset)
+  if not valid then
+    return nil, valid_err
+  end
+  local block, send_count, mix_names = build_block(lines, resolved, preset, variant)
+  return { lines = block, sends = send_count, mix_names = mix_names,
+    name = resolved, buses = #preset.buses }, nil
 end
 
 --- Apply, refresh, restore or remove one mixer preset in a Strudel buffer.
@@ -587,11 +790,20 @@ function M.apply(bufnr, name, opts)
     return { applied = false, name = nil, buses = 0, sends = 0,
       remembered = start_row ~= nil }, nil
   end
-  local resolved, preset, err = M.preset(name, opts)
-  if not preset then
-    return nil, err
+  local apply_opts = type(opts) == 'table'
+    and vim.tbl_extend('force', {}, opts) or {}
+  apply_opts.variant = variant
+  if apply_opts.extra_buses == nil then
+    apply_opts.extra_buses = vim.b[bufnr].strdl_mixer_extra_buses
   end
-  local block, send_count, mix_names = build_block(lines, resolved, preset, variant)
+  local generated, gen_err = M.generate(lines, name, apply_opts)
+  if not generated then
+    return nil, gen_err
+  end
+  local block = generated.lines
+  local send_count = generated.sends
+  local mix_names = generated.mix_names
+  local resolved = generated.name
   local arrange_snapshot = remember_arrange(bufnr, lines)
   local unchanged = false
   if start_row then
@@ -635,7 +847,7 @@ function M.apply(bufnr, name, opts)
     remember(bufnr, resolved, variant or block_variant(current, current_start, current_stop),
       capture_slider_values(bufnr, current, current_start, current_stop))
   end
-  return { applied = true, name = resolved, buses = #preset.buses,
+  return { applied = true, name = resolved, buses = generated.buses,
     sends = send_count, unchanged = unchanged }, nil
 end
 
@@ -656,6 +868,63 @@ function M.toggle(bufnr, opts)
     return M.apply(bufnr, 'off', opts)
   end
   return M.apply(bufnr, nil, opts)
+end
+
+--- Add one vetted effect bus to the active mixer, wired to every audio track.
+---
+--- Applies the default studio mixer first when no block is active, then
+--- regenerates the block with the extra bus appended and a 0.25 send from
+--- every audio binding. Extra buses are kept in buffer memory across refresh,
+--- swap and toggle.
+---@param bufnr bufnr Target buffer.
+---@param effect string Vetted effect chain name from `strdl.effects`.
+---@param opts table|nil Options passed to `M.apply`.
+---@return table|nil Result with `applied`, `name`, `buses`, `sends`, `effect`, `bus_id`.
+---@return string|nil Error message.
+function M.add_bus(bufnr, effect, opts)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return nil, 'invalid mixer buffer'
+  end
+  if type(effect) ~= 'string' or not effects.get(effect) then
+    return nil, 'unknown mixer effect: ' .. tostring(effect)
+  end
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local start_row, stop_row = block_bounds(lines)
+  local bus_count = 0
+  if start_row then
+    for row = start_row + 1, stop_row - 1 do
+      if lines[row]:match('^s%("bus"%)%.n%(%d+%)') then
+        bus_count = bus_count + 1
+      end
+    end
+  end
+  if bus_count >= M.MAX_BUSES then
+    return nil, 'mixer bus cap reached (' .. M.MAX_BUSES .. ')'
+  end
+  local active_name = start_row
+    and lines[start_row + 1]:sub(#M.BEGIN_PREFIX + 1) or nil
+  local apply_opts = type(opts) == 'table'
+    and vim.tbl_extend('force', {}, opts) or {}
+  if not start_row then
+    local _, apply_err = M.apply(bufnr, active_name or apply_opts.default,
+      apply_opts)
+    if apply_err then return nil, apply_err end
+  else
+    apply_opts.variant = apply_opts.variant
+      or block_variant(lines, start_row, stop_row)
+  end
+  local next_extra = {}
+  for _, item in ipairs(vim.b[bufnr].strdl_mixer_extra_buses or {}) do
+    next_extra[#next_extra + 1] = item
+  end
+  next_extra[#next_extra + 1] = effect
+  apply_opts.extra_buses = next_extra
+  local result, apply_err = M.apply(bufnr, active_name, apply_opts)
+  if not result then return nil, apply_err end
+  vim.b[bufnr].strdl_mixer_extra_buses = next_extra
+  result.effect = effect
+  result.bus_id = result.buses
+  return result, nil
 end
 
 --- Report the active mixer block for one buffer.

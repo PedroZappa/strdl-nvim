@@ -276,7 +276,7 @@ Notes on the file tree:
 | `lua/strdl/visual/native_img.lua` | `vim.ui.img` inline PNG placement from local helper-generated paths, with per-widget cleanup and placement refresh. |
 | `lua/strdl/visual/source_highlight.lua` | Standalone editor decoration (ADR-0045) for the currently sounding mini-notation token: filters active helper events, maps exact `source_range` offsets, fills the token background in the hap's colour with readable text, and clears on stop/disconnect. No image backend or Editor Engine dependency. Renders the active arrange section as a range extmark only, without virtual text (ADR-0088). |
 | `lua/strdl/visual/section_float.lua` | Non-focusable, mouse-transparent top-right HUD float showing the live arrange section and cycle progress; anchored a fixed inset from the code buffer's right edge so sidebar open/close moves it with the buffer (ADR-0088). |
-| `lua/strdl/mixer.lua` | Opt-in global mixer presets over upstream numeric Strudel buses (ADR-0094, ADR-0095): vetted chain validation, bounded JSON extension presets, marker-delimited single-undo block generation with dry compensation, declaration-order per-instrument mix stacks wired into `arrange`, active-preset refresh, toggle memory and static/sliders bus variants. |
+| `lua/strdl/mixer.lua` | Opt-in global mixer presets over upstream numeric Strudel buses (ADR-0094, ADR-0095): vetted chain validation, bounded JSON extension presets, marker-delimited single-undo block generation with dry compensation, declaration-order per-instrument mix stacks wired into `arrange`, active-preset refresh, toggle memory, dry-only strips for unsent tracks, additive `:StrdlMixerBus` effect buses and static/sliders bus variants. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
 | `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
 | `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |
@@ -526,6 +526,8 @@ local defaults = {
     config_file = '.strdl/config.json',
     sample_root = 'samples',
     store_state = true, -- false disables recents/favorites writes
+    -- false = STRUDEL_VAULT_PATH, then ~/C0D3/STRUDEL/strudel.vault
+    vault_dir = false,
   },
   session = { persist = false },
   reference = {
@@ -776,7 +778,9 @@ non-Strudel buffers, cancels without mutation, and never evaluates.
 Additional exported helpers not shown as stubs above: `M.muted()`,
 `M.auto_eval_enabled()`, `M.info_lines(info)`, `M.show_info()`, `M.overview()`,
 `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`,
-`M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`,
+`M.on_filetype(bufnr)`, `M.new_buffer()`, `M.mixer()`,
+`M.mixer_toggle()`, `M.mixer_bus()`, `M.bootstrap()`,
+`M.export_wav/png/events(opts, cb)`,
 and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the
 `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `focus`,
 `close`, `status`, `fallback_chain`); `fallback_chain(entry)` builds the
@@ -846,8 +850,12 @@ canonical surface contract.
 
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection|mini in bufnr (default current).
+:StrdlNew                           Open a new unnamed listed Strudel buffer with filetype strudel and a window-local :lcd to the Strudel Vault, ready for scaffold and mixer edits before :w.
 :StrdlMetadata                      Insert or update the @strdl metadata header in the current buffer.
-:StrdlScaffold                      Insert the fixed song-structure scaffold at the cursor in the current buffer.
+:StrdlMixer [preset|off|toggle] [static|sliders]
+                                    Apply, refresh, toggle, swap or remove a global mixer of shared effect buses (ADR-0094/0095).
+:StrdlMixerBus [effect]             Add a vetted effect bus wired to every track at 0.25 with dry compensation; no argument opens the fuzzy effect picker (ADR-0095).
+:StrdlScaffold                      Insert the fixed song-structure scaffold with a studio mixer at the cursor in the current buffer.
 :StrdlEnableAudio                   Grant per-session autoplay consent.
 :StrdlEnableAudioCapture            Grant per-session hidden-page capture consent for audio device enumeration (ADR-0072).
 :StrdlGo                            Enable visuals, start runtime, grant audio, evaluate the buffer.
@@ -898,7 +906,10 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | Command | API call |
 | --- | --- |
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })`; `mini` uses `strdl.eval.mini_range` |
+| `:StrdlNew` | `strdl.new_buffer()` |
 | `:StrdlMetadata` | `strdl.metadata()` |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | `strdl.mixer(name, variant)`; `<leader>sP` calls `strdl.mixer_toggle()` |
+| `:StrdlMixerBus [effect]` | `strdl.mixer_bus(effect)` |
 | `:StrdlScaffold` | `strdl.scaffold()` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
 | `:StrdlEnableAudioCapture` | `strdl.grant_audio_capture()` (ADR-0072) |

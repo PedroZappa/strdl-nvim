@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Opt-in human walk of cursor-targeted effect chains and sliders.
+ * Opt-in human walk of cursor-targeted effect chains and sliders (ADR-0099).
  *
  * @module scripts.effects-wizard
  */
@@ -248,7 +248,20 @@ export const CASES = Object.freeze([
     check: 'named bars map each drag to its own effect method',
   },
   {
-    id: 'FX020-layer-const', tier: 'T3', step: 1, complexity: 12,
+    id: 'FX016-default-slider-variant', tier: 'T2', step: 7, complexity: 12,
+    title: 'effect presets default to sliders; static opts out',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Put the cursor on introVoice and run :StrdlEffect warm with no variant argument',
+      'Confirm slider(...) calls on its own intro = intro... line, the ◀ warm* tag and inline slider bars',
+      'Run :StrdlEffect warm again to toggle it off, then :StrdlEffect warm static',
+      'Confirm fixed numeric lpf(1200).gain(0.85) with the ◀ warm tag (no *) and no slider bars',
+      'Run :StrdlEffect warm and confirm the chain swaps back to the slider variant',
+    ],
+    check: 'omitting the variant yields live sliders; static stays fixed and swapping works',
+  },
+  {
+    id: 'FX020-layer-const', tier: 'T3', step: 1, complexity: 13,
     title: 'layer *Notes constants resolve to their layer binding',
     lines: styleFixture('layers'),
     steps: [
@@ -259,7 +272,7 @@ export const CASES = Object.freeze([
     check: 'layer constants map to their binding and the scaffold still evaluates',
   },
   {
-    id: 'FX021-arbitrary-pattern', tier: 'T3', step: 2, complexity: 13,
+    id: 'FX021-arbitrary-pattern', tier: 'T3', step: 2, complexity: 14,
     title: 'arbitrary Strudel pattern lines accept effect chains',
     lines: [...PATTERN_LINES],
     steps: [
@@ -270,7 +283,7 @@ export const CASES = Object.freeze([
     check: 'hand-written patterns resolve via Tree-sitter and evaluate cleanly',
   },
   {
-    id: 'FX022-comment-reapply', tier: 'T3', step: 3, complexity: 14,
+    id: 'FX022-comment-reapply', tier: 'T3', step: 3, complexity: 15,
     title: 'commenting then reapplying with cursor on the commented line swaps cleanly',
     lines: [...SCAFFOLD_LINES],
     steps: [
@@ -281,7 +294,7 @@ export const CASES = Object.freeze([
     check: 'cursor on a commented effect line still resolves the underlying instrument',
   },
   {
-    id: 'FX023-effect-line-toggle', tier: 'T3', step: 4, complexity: 15,
+    id: 'FX023-effect-line-toggle', tier: 'T3', step: 4, complexity: 16,
     title: 'toggling off with cursor on the active effect line adds no wrapper',
     lines: [...SCAFFOLD_LINES],
     steps: [
@@ -292,7 +305,7 @@ export const CASES = Object.freeze([
     check: 'cursor on an active effect line toggles its instrument instead of stacking a chain',
   },
   {
-    id: 'FX030-swap-and-play', tier: 'STRESS', step: 1, complexity: 16,
+    id: 'FX030-swap-and-play', tier: 'STRESS', step: 1, complexity: 17,
     title: 'swapping effect slots leaves one chain and plays cleanly',
     lines: [...SCAFFOLD_LINES],
     steps: [

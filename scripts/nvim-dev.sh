@@ -70,6 +70,35 @@ local root = $(lua_string "$(native_path "$plugin_root")")
 vim.opt.runtimepath:prepend(root)
 package.path = root .. '/lua/?.lua;' .. root .. '/lua/?/init.lua;' .. package.path
 
+-- Plugin managers such as lazy.nvim install Lua loaders that resolve strdl.*
+-- from the published copy even when runtimepath and package.path prefer this
+-- checkout. Preload every module from this tree so package.loaders[1] wins
+-- and a dev session never mixes two plugin versions.
+local uv = vim.uv or vim.loop
+local function preload_strdl(dir, prefix)
+  local handle = uv.fs_scandir(dir)
+  if not handle then return end
+  while true do
+    local name, kind = uv.fs_scandir_next(handle)
+    if not name then break end
+    if kind == 'file' and name:sub(-4) == '.lua' then
+      local modname = prefix .. name:sub(1, -5)
+      local file = dir .. '/' .. name
+      package.preload[modname] = function()
+        local chunk, err = loadfile(file)
+        if not chunk then
+          error('strdl.nvim dev checkout failed to load ' .. modname .. ': ' .. tostring(err), 2)
+        end
+        return chunk()
+      end
+    elseif kind == 'directory' then
+      preload_strdl(dir .. '/' .. name, prefix .. name .. '.')
+    end
+  end
+end
+preload_strdl(root .. '/lua/strdl', 'strdl.')
+package.preload['strdl'] = package.preload['strdl.init']
+
 -- Cache this checkout's module before the user config loads. Plugin managers
 -- such as lazy.nvim reset runtimepath during setup(), so runtimepath alone is
 -- not enough to keep the published copy from winning later.

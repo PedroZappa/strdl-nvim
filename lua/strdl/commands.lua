@@ -375,6 +375,12 @@ function M.setup(api)
     api.show_info()
   end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
 
+  --- Open a fresh unnamed Strudel buffer aimed at the Strudel Vault.
+  ---@note Proxies `api.new_buffer()` with no arguments.
+  define('StrdlNew', function()
+    api.new_buffer()
+  end, { nargs = 0, desc = 'Open a new unnamed Strudel buffer in the Strudel Vault' })
+
   --- Insert or update the `@strdl` metadata header in the current buffer.
   ---@note Proxies `api.metadata()` with no arguments.
   define('StrdlMetadata', function()
@@ -521,7 +527,7 @@ function M.setup(api)
     local message = result.applied
       and ('strdl.nvim mixer: ' .. tostring(result.name) .. ' ('
         .. result.buses .. ' buses, ' .. result.sends .. ' sends'
-        .. (variant == 'sliders' and ', sliders' or '') .. ')')
+        .. (variant ~= 'static' and ', sliders' or '') .. ')')
       or 'strdl.nvim mixer: removed (setting remembered)'
     require('strdl.notify').safe(message, vim.log.levels.INFO,
       { title = 'strdl.nvim' })
@@ -541,6 +547,63 @@ function M.setup(api)
       return vim.tbl_filter(function(item)
         return item:sub(1, #arg_lead) == arg_lead
       end, options)
+    end,
+  })
+
+  --- Add one vetted effect bus to the active global mixer (ADR-0095).
+  ---@note With no argument opens the fuzzy effect picker.
+  define('StrdlMixerBus', function(args)
+    local effect = args.args ~= '' and args.args or nil
+    local effects = require('strdl.effects')
+    --- Report one added bus through a non-modal notification.
+    ---@param result table Result from `api.mixer_bus`.
+    ---@private
+    local function report(result)
+      notify.safe('strdl.nvim mixer bus: ' .. tostring(result.bus_id) .. ' ('
+        .. tostring(result.effect) .. ', ' .. result.sends .. ' sends)',
+        vim.log.levels.INFO, { title = 'strdl.nvim' })
+    end
+    if effect then
+      local result, err = api.mixer_bus(effect)
+      if err then
+        notify_error(err)
+        return
+      end
+      report(result)
+      return
+    end
+    local choices = {}
+    for _, name in ipairs(effects.names()) do
+      choices[#choices + 1] = { label = name, value = name }
+    end
+    require('strdl.scaffold_picker').open({
+      title = ' Strdl mixer bus (vetted effect chain) ',
+      choices = choices,
+      preview = function(choice)
+        return {
+          'Add bus: ' .. choice,
+          'Chain: ' .. (effects.chain(choice, false) or ''),
+          'Sliders: ' .. (effects.chain(choice, true) or ''),
+          'Sends: 0.25 from every track (dry compensated)',
+        }
+      end,
+      on_choice = function(choice)
+        local result, err = api.mixer_bus(choice)
+        if err then
+          notify_error(err)
+          return
+        end
+        report(result)
+      end,
+      on_cancel = function() end,
+    })
+  end, {
+    nargs = '?',
+    desc = 'Add a vetted effect bus wired to every track in the mixer',
+    complete = function(arg_lead)
+      return vim.tbl_filter(function(item)
+        return item:sub(1, #arg_lead) == arg_lead
+      end, require('strdl.effects').names())
     end,
   })
 

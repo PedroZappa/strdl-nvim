@@ -49,7 +49,7 @@ end
 --- The default template decouples motifs, voices and sections.
 test.run('default template is valid and bounded', function()
   local lines = scaffold.lines()
-  test.eq(#lines, 32, 'the default template has thirty-two lines')
+  test.eq(#lines, 57, 'the default template has fifty-seven lines')
   local ok, err = scaffold.validate(lines)
   test.eq(ok, true, 'the template validates')
   test.eq(err, nil, 'no validation error is reported')
@@ -61,6 +61,15 @@ test.run('default template is valid and bounded', function()
     'template exposes the BPM constant')
   test.ok(joined:find('setcpm(BPM/BEATS)', 1, true) ~= nil, 'template sets default tempo')
   test.ok(joined:find('arrange(', 1, true) ~= nil, 'template uses arrange')
+  test.ok(joined:find('// @strdl mixer: begin studio', 1, true) ~= nil,
+    'template includes the built-in studio mixer')
+  test.ok(joined:find('// @strdl mixer: end', 1, true) ~= nil,
+    'template closes the mixer block')
+  local effects = require('strdl.effects')
+  test.ok(joined:find('s("bus").n(1)' .. effects.chain('dub', true),
+    1, true) ~= nil, 'studio mixer renders the vetted slider delay bus chain')
+  test.ok(joined:find('s("bus").n(2)' .. effects.chain('space', true),
+    1, true) ~= nil, 'studio mixer renders the vetted slider hall bus chain')
   for _, name in ipairs({ 'intro', 'verse', 'chorus', 'outro' }) do
     test.ok(joined:find('const ' .. name .. 'Notes =', 1, true) ~= nil,
       'template exposes ' .. name .. ' mini-notation separately')
@@ -69,7 +78,16 @@ test.run('default template is valid and bounded', function()
     test.ok(joined:find('const ' .. name .. ' = n(' .. name
       .. 'Notes).scale(SCALE).sound(' .. name .. 'Voice)', 1, true) ~= nil,
       'template binds ' .. name .. ' from its motif and voice')
+    test.ok(joined:find('const ' .. name .. 'Mix = stack(', 1, true) ~= nil,
+      'studio mixer declares a ' .. name .. ' mix strip')
+    test.ok(joined:find(name .. '%.bus%(2%)%.busgain%(', 1, false) ~= nil,
+      'studio mixer sends ' .. name .. ' to the hall bus')
+    test.ok(joined:find('%[' .. ((name == 'intro' or name == 'outro') and 4 or 8)
+      .. ', ' .. name .. 'Mix%]', 1, false) ~= nil,
+      'arrange routes ' .. name .. ' through its mix strip')
   end
+  test.ok(joined:find('intro.gain(slider(0.65, 0, 1, 0.05))', 1, true) ~= nil,
+    'dry stem compensates the studio send levels with a slider')
   test.ok(#joined < 4096, 'template stays under the byte bound')
 
   local fixture = root .. '/tests/fixtures/scaffold/basic.strudel'
@@ -107,22 +125,45 @@ test.run('validation rejects malformed templates', function()
   test.eq(scaffold.validate(bad_order), false, 'motif order is enforced')
 
   local bad_cycles = scaffold.lines()
-  bad_cycles[28] = '  [999, intro],'
+  for index, line in ipairs(bad_cycles) do
+    if line == '  [4, introMix],' then
+      bad_cycles[index] = '  [999, introMix],'
+      break
+    end
+  end
   test.eq(scaffold.validate(bad_cycles), false, 'an out-of-range cycle count is rejected')
 
   local bad_tail = scaffold.lines()
-  bad_tail[32] = ') -- extra'
+  bad_tail[#bad_tail] = ') -- extra'
   test.eq(scaffold.validate(bad_tail), false, 'a malformed arrange tail is rejected')
 
+  local bad_mixer = scaffold.lines()
+  for index, line in ipairs(bad_mixer) do
+    if line == '  intro.bus(1).busgain(slider(0.2, 0, 1, 0.05)).dry(0),' then
+      bad_mixer[index] = '  intro.bus(1).busgain(os.execute("id")).dry(0),'
+      break
+    end
+  end
+  test.eq(scaffold.validate(bad_mixer), false, 'an unsafe mixer stem is rejected')
+
+  local bad_bus = scaffold.lines()
+  for index, line in ipairs(bad_bus) do
+    if line:find('^s%("bus"%)%.n%(1%)') then
+      bad_bus[index] = 's("bus").n(1).evil("code")'
+      break
+    end
+  end
+  test.eq(scaffold.validate(bad_bus), false, 'an unvetted bus chain is rejected')
+
   local long = scaffold.lines()
-  long[33] = ')'
+  long[#long + 1] = ')'
   test.eq(scaffold.validate(long), false, 'an extra line is rejected')
 end)
 
 --- Commented instrument stacks are checked strictly, not just accepted blindly.
 test.run('validation rejects malformed instrument comments and stack blocks', function()
   local layered = scaffold.generate({
-    layers = { drums = true, bass = true },
+    layers = { drums = true, bass = true }, mixer = 'off',
   })
   test.eq(scaffold.validate(layered), true, 'commented layered scaffold validates')
 
@@ -153,7 +194,7 @@ test.run('validation rejects malformed instrument comments and stack blocks', fu
   end
   test.eq(scaffold.validate(bad_comma), false, 'missing comma before last layer is rejected')
 
-  local single_line = scaffold.generate({ layers = { drums = true } })
+  local single_line = scaffold.generate({ layers = { drums = true }, mixer = 'off' })
   for index, line in ipairs(single_line) do
     if line == '  drums // drums' then
       single_line[index] = '  drums, // drums'
@@ -353,7 +394,7 @@ test.run('generate supports key, tempo, meter, instruments and optional layers',
     'bass are labelled with an instrument comment')
   test.ok(joined:find('// lead', 1, true) ~= nil,
     'the section lead is labelled with a comment')
-  test.ok(joined:find('[4, intro],', 1, true) ~= nil, 'custom cycle length is emitted')
+  test.ok(joined:find('[4, introMix],', 1, true) ~= nil, 'custom cycle length is emitted')
   local ok, validation_err = scaffold.validate(lines)
   test.eq(ok, true, 'generated layered template validates')
   test.eq(validation_err, nil, 'no validation error')
@@ -392,6 +433,15 @@ test.run('generate supports key, tempo, meter, instruments and optional layers',
   test.eq(defaults.layers.drums, false, 'drums layer is off by default')
   test.eq(defaults.layers.bass, false, 'bass layer is off by default')
   test.eq(defaults.layers.synth, false, 'synth layer is off by default')
+  test.eq(defaults.mixer, 'studio', 'studio mixer is on by default')
+  local dry = scaffold.generate({ mixer = 'off' })
+  test.eq(scaffold.validate(dry), true, 'mixer opt-out generates a valid scaffold')
+  test.ok(table.concat(dry, '\n'):find('mixer: begin', 1, true) == nil,
+    'mixer opt-out omits the block')
+  test.ok(table.concat(dry, '\n'):find('[4, intro],', 1, true) ~= nil,
+    'mixer opt-out keeps bare arrange entries')
+  test.eq(scaffold.generate({ mixer = 'disco' }) == nil, true,
+    'unknown mixer preset is refused')
   test.eq(scaffold.generate({ root = 'h' }) == nil, true, 'unknown root is refused')
   test.eq(scaffold.generate({ bpm = 500 }) == nil, true, 'out-of-range BPM is refused')
   test.eq(scaffold.generate({ beats_per_cycle = 9 }) == nil, true,
@@ -445,9 +495,14 @@ test.run('configure prompts for key/tempo/instruments/layers and inserts once', 
     'confirmation prompt is shown after preview')
   test.eq(#prompts, 16, 'style, density, harmony, hints and options are prompted')
   test.eq(evals, 0, 'wizard never evaluates')
-  test.eq(result.inserted_lines, 64, 'density, harmony and commented layer lines are inserted')
+  test.eq(result.inserted_lines, 89,
+    'density, harmony, commented layers and studio mixer lines are inserted')
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local joined = table.concat(lines, '\n')
+  test.ok(joined:find('// @strdl mixer: begin studio', 1, true) ~= nil,
+    'wizard inserts the studio mixer for the generated tracks')
+  test.ok(joined:find('[2, introMix],', 1, true) ~= nil,
+    'wizard routes arrange through the studio mixer strips')
   test.eq(lines[1], 'note("bd")', 'source above the cursor is preserved')
   test.eq(lines[2], '// @strdl title: D minor sketch', 'generated title is inserted')
   test.eq(lines[8], 'setcpm(BPM/BEATS)', 'generated tempo is applied')
@@ -608,7 +663,8 @@ test.run('configure bundled style uses a five-prompt flow', function()
   test.eq(started, true, 'bundled flow started')
   test.eq(err, nil, 'bundled flow completed')
   test.eq(#prompts, 5, 'only style, root, mode, BPM and confirmation are prompted')
-  test.eq(result.inserted_lines, 69, 'house style emits a full commented ensemble scaffold')
+  test.eq(result.inserted_lines, 94,
+    'house style emits a full commented ensemble scaffold with studio mixer')
   local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
   test.ok(joined:find('const BPM = 124', 1, true) ~= nil, 'house tempo is applied')
   test.ok(joined:find('const drumsNotes = "bd*4, [- cp]*2, [- hh]*4"', 1, true) ~= nil,
@@ -989,7 +1045,7 @@ test.run('arrange_sections and section_at resolve the active section', function(
   local entries = scaffold.arrange_sections(bufnr)
   test.eq(#entries, 4, 'four arrange sections are parsed')
   test.eq(entries[1].name, 'intro', 'first section is intro')
-  test.eq(template[entries[1].row + 1]:find('[4, intro]', 1, true) ~= nil, true,
+  test.eq(template[entries[1].row + 1]:find('[4, introMix]', 1, true) ~= nil, true,
     'arrange entries carry the zero-based line row')
   test.eq(entries[2].start, 4, 'verse starts at cycle four')
   test.eq(entries[4].start + entries[4].cycles, 24, 'timeline spans 24 cycles')

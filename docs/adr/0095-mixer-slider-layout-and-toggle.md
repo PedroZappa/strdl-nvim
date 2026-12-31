@@ -62,11 +62,29 @@ chosen.
   to vetted effect chain names via `strdl.effects.effect_of` and places one
   `StrdlMixerEffect` EOL virtual-text label on each instrument send stem.
   Extmarks refresh on edits and clear when the block is removed.
+- `lua/strdl/slider.lua` appends the same vetted effect name as
+  `StrdlMixerEffect` virtual text after the last slider widget on each
+  `s("bus").n(id)` chain: at EOL when it fits the 80-column budget and
+  otherwise at the end of the extra virtual row. Live `set_value` updates keep
+  the label, and removing the mixer clears it.
 - `lua/strdl/mixer.lua` generates `const <instrument>Mix = stack(...)` per sent
   instrument and rewrites `arrange` section entries to those names, joining the
   block and arrange edits into one undo step with `undojoin`. `off` and toggle
   restore the original arrange lines; `scaffold.validate` accepts declared
-  `<section>Mix` references.
+  `<section>Mix` references. `strdl.scaffold.generate` calls
+  `strdl.mixer.generate` to embed the built-in `studio` mixer in generated
+  scaffolds by default (`mixer = 'off'` opts out), and `arrange_sections` maps
+  `<section>Mix` tokens back to canonical section names for notices, the HUD
+  and statuslines.
+- Every audio instrument (preferring names referenced by `arrange`, plus
+  declared bindings with a pattern initializer for non-arranged buffers) gets
+  a `const <name>Mix = stack(...)` strip; unsent instruments receive a
+  dry-only `.gain(1)` stem so all arranged sections route consistently.
+- `:StrdlMixerBus [effect]` / `strdl.mixer_bus()` adds a vetted effect chain
+  as a bus appended to the active preset (creating default `studio` first),
+  wired to every audio instrument at `0.25` with dry compensation. With no
+  argument it opens the fuzzy `strdl.effects` picker. Added buses live in
+  buffer memory across refresh, swap and toggle, bounded by `MAX_BUSES = 4`.
 - Under the `sliders` variant, `lua/strdl/mixer.lua` replaces dry stem gain and
   send `busgain` levels with bounded `slider(value, 0, 1, 0.05)` calls while
   keeping `.dry(0)` fixed on send stems; `scaffold.valid_mixer_block` accepts
@@ -74,8 +92,9 @@ chosen.
   send stem or bus chain plus ordinal.
 - `lua/strdl/mixer.lua` records `{ preset, variant, values }` in
   `vim.b[bufnr].strdl_mixer_memory` when a block is applied or removed. Slider
-  values are keyed by `<bus_id>:<ordinal>` so they survive edits above the
-  block. `:StrdlMixer toggle` / `strdl.mixer_toggle()` removes the active block
+  values are keyed by `dry:<instrument>`, `send:<instrument>:<bus_id>` or
+  `bus:<bus_id>` plus the slider ordinal so they survive edits above the block.
+  `:StrdlMixer toggle` / `strdl.mixer_toggle()` removes the active block
   and reapplies the remembered setting on the next call; `off` remains an
   explicit removal that also remembers the setting, and no-arg `:StrdlMixer`
   restores it when no block is active.
@@ -85,7 +104,8 @@ chosen.
 - Long effect and mixer slider lines keep all controls visible and individually
   draggable; short lines retain named EOL bars.
 - Each instrument's send stem names the effect chain it controls without
-  mutating source text.
+  mutating source text, and each bus chain names its effect after the last
+  slider widget, on EOL or at the end of the extra virtual row.
 - Toggling a mixer off and on preserves the chosen preset, static/sliders
   variant and tuned bus slider values within the buffer; memory is not written
   to disk and is discarded when the buffer is wiped.

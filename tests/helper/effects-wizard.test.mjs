@@ -92,7 +92,7 @@ export default [
   {
     name: 'effect cases cover commands, picker, sliders and resolution',
     fn() {
-      assert.equal(CASES.length, 16, 'sixteen effect-chain cases exist');
+      assert.equal(CASES.length, 17, 'seventeen effect-chain cases exist');
       for (const testCase of CASES) {
         assert.ok(testCase.lines.length > 0, `${testCase.id} has a fixture`);
         assert.ok(testCase.steps.length >= 2, `${testCase.id} has numbered steps`);
@@ -116,6 +116,11 @@ export default [
       assert.ok(byId.has('FX015-shared-line-names'), 'named shared-line sliders case exists');
       assert.ok(byId.has('FX022-comment-reapply'), 'commented-line reapply case exists');
       assert.ok(byId.has('FX023-effect-line-toggle'), 'effect-line toggle case exists');
+      assert.ok(byId.has('FX016-default-slider-variant'),
+        'default slider variant case exists');
+      assert.ok((byId.get('FX016-default-slider-variant')?.steps.join(' ') ?? '')
+        .includes(':StrdlEffect warm with no variant argument'),
+        'FX016 exercises the no-variant effect command');
       assert.ok((byId.get('FX022-comment-reapply')?.steps.join(' ') ?? '')
         .includes('leave the cursor on that commented line'),
         'FX022 keeps the cursor on the commented line');
@@ -151,7 +156,7 @@ export default [
       assert.deepEqual(selectCases({ tier: 'T2' }).map((item) => item.id),
         ['FX010-picker-tab', 'FX011-slider-live', 'FX012-hand-edit-toggle',
           'FX013-generic-toggle', 'FX014-mouse-drag-dot',
-          'FX015-shared-line-names']);
+          'FX015-shared-line-names', 'FX016-default-slider-variant']);
       assert.deepEqual(selectCases({ tier: 'STRESS' }).map((item) => item.id),
         ['FX030-swap-and-play']);
       assert.deepEqual(selectCases({ resume: true }, new Set(['FX001-command-static']))

@@ -76,7 +76,7 @@
 | [0072](0072-upstream-init-hooks-parity.md) | Opt-in feedStrudel, user-supplied loopback soundfonts and audio-capture consent | Accepted (2026-12-24) |
 | [0073](0073-widget-option-fidelity.md) | Upstream spectrum waterfall, fscope smear and exact option boundaries | Accepted (2026-12-24) |
 | [0074](0074-print-log-bridge.md) | `print`/`_print` bounded `:StrdlLogs` bridge and `markcss` exclusion | Accepted (2026-12-24) |
-| [0075](0075-slider-refinements.md) | Slider text refresh, nearest column and opt-in mouse drag | Accepted (2026-12-24) |
+| [0075](0075-slider-refinements.md) | Slider text refresh, nearest column and opt-in mouse drag | Accepted (2026-12-24); 32-slider cap superseded by 0100 |
 | [0076](0076-bounded-websocket-parity.md) | Opt-in bounded `websocket(url)` parity (amends ADR-0026) | Accepted (2026-12-24) |
 | [0077](0077-composite-layer-reuse.md) | Full-window composite layer reuse (amends ADR-0068) | Accepted (2026-12-24) |
 | [0078](0078-save-live-slider-values.md) | Persist live slider values on save | Superseded by 0079 |
@@ -85,8 +85,8 @@
 | [0081](0081-upgrade-lsp-pin-to-1.8.0.md) | Upgrade LSP pin to `strudel-lsp-server@1.8.0` | Accepted (2026-12-25); LSP pin superseded by 0085 |
 | [0082](0082-live-editor-context-writer.md) | Opt-in live editor context writer for `strudel-mcp` | Accepted (2026-12-26) |
 | [0083](0083-opt-in-muted-runtime-evaluation-endpoint.md) | Opt-in muted runtime evaluation endpoint for `strdl-mcp` | Accepted (2026-12-26) |
-| [0084](0084-upgrade-parser-pin-to-3.0.2.md) | Upgrade Tree-sitter parser pin to `tree-sitter-strudel@3.0.2` | Accepted (2026-12-28); supersedes 0067 parser pin |
-| [0085](0085-upgrade-lsp-pin-to-1.9.4.md) | Upgrade LSP pin to `strudel-lsp-server@1.9.4` | Accepted (2026-12-28); supersedes 0081 LSP pin |
+| [0084](0084-upgrade-parser-pin-to-3.0.0.md) | Upgrade Tree-sitter parser pin to `tree-sitter-strudel@3.0.2` | Accepted (2026-12-28); supersedes 0067 parser pin |
+| [0085](0085-upgrade-lsp-pin-to-1.9.0.md) | Upgrade LSP pin to `strudel-lsp-server@1.9.4` | Accepted (2026-12-28); supersedes 0081 LSP pin |
 | [0086](0086-atlas-canonical-offline-reference.md) | Canonical offline reference from `strudel-atlas` | Accepted (2026-12-29); supersedes 0039 vendored prose clause |
 | [0087](0087-minimal-muted-entrypoint.md) | Minimal muted evaluation entrypoint | Accepted (2026-12-29); R-143 release gates pending |
 | [0088](0088-section-hud-and-slider-mouse.md) | Anchored arrange section HUD and default-on slider mouse drag | Accepted (2026-12-30); amends 0075 mouse default |
@@ -97,3 +97,8 @@
 | [0093](0093-effect-line-cursor-resolution.md) | Resolve the instrument when the cursor is on an effect line | Accepted (2026-12-30) |
 | [0094](0094-mixer-presets-and-buses.md) | Global mixer presets over upstream Strudel buses | Accepted (2026-12-30) |
 | [0095](0095-mixer-slider-layout-and-toggle.md) | Aligned virtual slider rows, mixer send labels, arrange rewrite and toggle memory | Accepted (2026-12-30) |
+| [0096](0096-mixer-bus-slider-colors.md) | Dedicated slider colours per vetted mixer effect bus | Accepted (2026-12-30); colour categories amended by 0097 |
+| [0097](0097-gain-warm-and-purple-distortion-colors.md) | Warm gain bars and purple distortion/modulation buses | Accepted (2026-12-30); amends 0096 |
+| [0098](0098-mixer-bus-cap-16.md) | Raise the global mixer bus cap to sixteen (amends 0095 cap) | Accepted (2026-12-30) |
+| [0099](0099-default-slider-presets.md) | Default mixer and effect presets to sliders | Accepted (2026-12-30) |
+| [0100](0100-slider-cap-128.md) | Raise the live slider cap from 32 to 128 | Accepted (2026-12-31) |

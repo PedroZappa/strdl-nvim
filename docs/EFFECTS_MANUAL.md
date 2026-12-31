@@ -20,11 +20,11 @@ arbitrary patterns, and audible results after evaluation.
 | Tier | Name | Cases | What it adds |
 | --- | --- | --- | --- |
 | T1 | apply and toggle | 5 | static apply, comment-off, toggle/undo, clear, stack lead, dimmed comment tag |
-| T2 | picker and sliders | 6 | `<Tab>` formatted preview, keyboard/mouse slider drag, named shared bars, hand-edit toggle, generic toggle |
+| T2 | picker and sliders | 7 | `<Tab>` formatted preview, keyboard/mouse slider drag, named shared bars, hand-edit toggle, generic toggle, default slider variant |
 | T3 | resolution | 4 | layer `*Notes` consts, arbitrary patterns, commented-line reapply, active-line toggle |
 | STRESS | swap and play | 1 | swapping one slot then evaluating the whole set |
 
-Total: **16 cases**. Complexity increases strictly across the catalog; the
+Total: **17 cases**. Complexity increases strictly across the catalog; the
 deterministic test asserts tier order, step order and complexity. Do not skip
 ahead: slider behavior is easier to judge once static apply is solid.
 
@@ -54,7 +54,8 @@ the first print.
 
 In the controlled session:
 
-- `:StrdlEffect [chain] [static|sliders]` or `<leader>sp` applies an effect;
+- `:StrdlEffect [chain] [static|sliders]` or `<leader>sp` applies an effect
+  (`sliders` is the default, ADR-0099);
 - `<Tab>` in the picker toggles static/slider variants with a live formatted
   preview (target, one chained call per line, slider value/range/step table);
 - `<Left>`/`<Right>` (or `<C-Left>`/`<C-Right>`) on a slider line adjusts the

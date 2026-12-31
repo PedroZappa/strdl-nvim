@@ -79,8 +79,8 @@ local defaults = {
           enabled = true,
           -- Curated R-117 / R-144 defaults: keep downgrading these two codes
           -- to hints for runtime-injected names that upstream catalogs may
-          -- still omit. Server 1.9.4 resolves setcps (ADR-188) and S
-          -- (ADR-201); _animate remains editor-owned (ADR-202).
+          -- still omit. Server 1.9.4 resolves setcps (server ADR-188) and S
+          -- (server ADR-201); _animate remains editor-owned (server ADR-202).
           severity = {
             ['syntax-error'] = 'warning',
             ['unknown-global'] = 'hint',
@@ -195,6 +195,8 @@ local defaults = {
     config_file = '.strdl/config.json',
     sample_root = 'samples',
     store_state = true,
+    -- false resolves STRUDEL_VAULT_PATH, then ~/C0D3/STRUDEL/strudel.vault.
+    vault_dir = false,
   },
 
   session = { persist = false },
@@ -1108,6 +1110,12 @@ local function validate(cfg)
   end
   if type(cfg.workspace.store_state) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'workspace.store_state must be a boolean'
+  end
+  if not optional_string_or_false(cfg.workspace.vault_dir) then
+    last_errors[#last_errors + 1] = 'workspace.vault_dir must be false or a string'
+  elseif type(cfg.workspace.vault_dir) == 'string'
+    and cfg.workspace.vault_dir == '' then
+    last_errors[#last_errors + 1] = 'workspace.vault_dir must not be empty'
   end
   if not one_of(cfg.debug.level, { 'debug', 'info', 'warn', 'error' }) then
     last_errors[#last_errors + 1] = 'debug.level must be debug, info, warn, or error'

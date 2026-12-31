@@ -49,7 +49,7 @@ test.run('mixer send stems carry the bus effect label', function()
   test.eq(err, nil, 'studio applies')
   local after = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local count = mixer_virtual.refresh(bufnr)
-  test.eq(count, 7, 'every studio send stem is labelled')
+  test.eq(count, 8, 'every studio send stem is labelled')
   test.eq(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n'),
     table.concat(after, '\n'), 'virtual text never mutates buffer text')
   local labelled = labels(bufnr)
@@ -62,9 +62,9 @@ test.run('mixer send stems carry the bus effect label', function()
       seen[labelled[row - 1]] = seen[labelled[row - 1]] + 1
     end
   end
-  test.eq(seen.dub, 3, 'three stems label dub')
+  test.eq(seen.dub, 4, 'four stems label dub')
   test.eq(seen.space, 4, 'four stems label space')
-  test.eq(mixer_virtual.refresh(bufnr), 7, 'refresh is idempotent')
+  test.eq(mixer_virtual.refresh(bufnr), 8, 'refresh is idempotent')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
@@ -73,7 +73,7 @@ test.run('mixer effect labels follow swaps, slider variants and removal', functi
   local bufnr = scratch()
   local _, err = mixer.apply(bufnr, 'studio', { variant = 'sliders' })
   test.eq(err, nil, 'studio sliders applies')
-  test.eq(mixer_virtual.refresh(bufnr), 7, 'slider bus chains resolve effect names')
+  test.eq(mixer_virtual.refresh(bufnr), 8, 'slider bus chains resolve effect names')
   local labelled = labels(bufnr)
   local values = {}
   for _, name in pairs(labelled) do values[name] = true end

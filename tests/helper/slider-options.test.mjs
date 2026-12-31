@@ -53,7 +53,9 @@ export default [
       const call = findSliderCalls('gain(slider(5, 0, 2))')[0];
       assert.equal(call.value, 2, 'initial value is clamped to [min, max]');
       const many = Array.from({ length: 40 }, (_, i) => `gain(slider(${i}, 0, 40))`).join('\n');
-      assert.ok(findSliderCalls(many).length <= 32, 'slider count is bounded');
+      assert.equal(findSliderCalls(many).length, 40, '40 sliders are all tracked');
+      const excessive = Array.from({ length: 200 }, (_, i) => `gain(slider(${i}, 0, 200))`).join('\n');
+      assert.equal(findSliderCalls(excessive).length, 128, 'slider count is bounded at 128');
       assert.equal(findSliderCalls(42).length, 0, 'non-string input is safe');
     },
   },

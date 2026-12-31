@@ -7,8 +7,8 @@
   runtime evaluation. [ADR-0082](0082-live-editor-context-writer.md) is
   unchanged.
 - **Date:** 2026-12-26
-- **Relates to:** [ADR-0008](0008-audio-consent.md),
-  [ADR-0012](0012-autoplay-consent.md),
+- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md),
+  [ADR-0012](0012-explicit-autoplay-consent.md),
   [ADR-0064](0064-opt-in-mcp-intelligence-client.md),
   [ADR-0071](0071-chromium-launch-policy.md),
   [ADR-0082](0082-live-editor-context-writer.md).

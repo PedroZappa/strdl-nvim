@@ -79,6 +79,23 @@ local function cfg()
   return config.get() or config.defaults()
 end
 
+--- Resolve the Strudel Vault directory for new buffers.
+--
+-- Precedence is `workspace.vault_dir` from setup, `STRUDEL_VAULT_PATH`, then
+-- `~/C0D3/STRUDEL/strudel.vault`. `~` is expanded; the path is not required to
+-- exist so callers can warn when it is missing.
+---@return string Expanded vault directory path.
+---@private
+local function vault_dir()
+  local configured = cfg().workspace.vault_dir
+  local env_dir = vim.env.STRUDEL_VAULT_PATH
+  local raw = (type(configured) == 'string' and configured ~= '')
+    and configured
+    or ((type(env_dir) == 'string' and env_dir ~= '')
+      and env_dir or '~/C0D3/STRUDEL/strudel.vault')
+  return vim.fn.expand(raw)
+end
+
 --- Resolve a runtime session from an options table.
 --
 -- A table carrying a `session` key selects that named session; otherwise the
@@ -1066,6 +1083,37 @@ function M.on_filetype(bufnr)
   return filetype.on_attach(bufnr or 0)
 end
 
+--- Open a fresh unnamed Strudel buffer aimed at the Strudel Vault.
+---
+--- Creates a listed empty file buffer with the configured Strudel filetype in
+--- the current window, then sets the window-local working directory to the
+--- Strudel Vault via `:lcd` so `:w <name>.strdl` saves there by default. The
+--- vault path resolves from `workspace.vault_dir`, `STRUDEL_VAULT_PATH`, or
+--- `~/C0D3/STRUDEL/strudel.vault`; a missing directory emits a non-modal
+--- warning and leaves the cwd unchanged. `:StrdlScaffold`,
+--- `:StrdlScaffoldWizard` and `:StrdlMixer` can edit the buffer before the
+--- operator chooses a name. Setting the filetype runs the regular `FileType`
+--- and `ftplugin` attachment. Never evaluates, prompts, or writes a file;
+--- `:enew` refuses when the current buffer has unsaved changes.
+---@param opts table|nil Reserved options, currently unused.
+---@return bufnr The new buffer number displayed in the current window.
+---@see strdl.filetype.on_attach
+---@see strdl.api.vault_dir
+function M.new_buffer(opts)
+  local ft = cfg().filetype or 'strudel'
+  vim.cmd('enew')
+  local bufnr = vim.api.nvim_get_current_buf()
+  local dir = vault_dir()
+  if vim.fn.isdirectory(dir) == 1 then
+    vim.cmd('lcd ' .. vim.fn.fnameescape(dir))
+  else
+    vim.notify('Strudel vault not found: ' .. dir, vim.log.levels.WARN,
+      { title = 'strdl.nvim' })
+  end
+  vim.bo[bufnr].filetype = ft
+  return bufnr
+end
+
 --- Insert or update the `@strdl` metadata header in a Strudel buffer.
 --
 ---@param opts table|nil Options forwarded to `strdl.metadata.prompt`: `bufnr`
@@ -1155,7 +1203,7 @@ end
 
 --- Apply, toggle or clear an effect chain on the instrument under the cursor.
 ---@param name string|nil Chain name or `'clear'`.
----@param use_sliders boolean|nil Prefer the slider variant when available.
+---@param use_sliders boolean|nil Prefer sliders by default; false selects static.
 ---@return table|nil Result or nil on refusal.
 ---@return table|nil Error descriptor on refusal.
 ---@see strdl.effects_apply.apply
@@ -1195,6 +1243,20 @@ function M.mixer_toggle(variant)
     default = cfg.preset,
     file = cfg.file,
     variant = variant,
+  })
+end
+
+--- Add one vetted effect bus to the global mixer, wired to every audio track.
+---
+---@param effect string Vetted effect chain name from `strdl.effects`.
+---@return table|nil Result with `applied`, `name`, `buses`, `sends`, `effect`, `bus_id`.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.mixer.add_bus
+function M.mixer_bus(effect)
+  local cfg = require('strdl.config').get().effects.mixer
+  return require('strdl.mixer').add_bus(vim.api.nvim_get_current_buf(), effect, {
+    default = cfg.preset,
+    file = cfg.file,
   })
 end
 

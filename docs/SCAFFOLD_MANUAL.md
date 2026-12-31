@@ -14,7 +14,9 @@ running the walk.
 / `chorus` / `outro` template with `@strdl` metadata, `SCALE` / `BPM` / `BEATS`
 constants, `setcpm(BPM/BEATS)`, four decoupled `introNotes` / `verseNotes` /
 `chorusNotes` / `outroNotes` mini-notation strings, separate `*Voice`
-instrument bindings and one `arrange` timeline. `:StrdlScaffoldWizard` and
+instrument bindings, a marker-delimited `studio` mixer with dry-compensated
+`<section>Mix` strips sending to shared delay and hall buses, and one
+`arrange` timeline routed through those strips. `:StrdlScaffoldWizard` and
 `<leader>sW` additionally offers bundled starting styles (`minimal`, `house`,
 `breakbeat`, `ambient`) or custom mode with density (`sketch`, `duo`, `band`,
 `custom`), motif style, arrangement arc (`flat`, `build`, `drop`,
@@ -128,8 +130,8 @@ exit criteria are met. A failure or an unexplained skip keeps the item open.
 - **Section eval fails** — check eval scope and top-level declaration
   composition; do not proceed to whole-buffer playback.
 - **Arrange playback fails** — record exactly which section and cycle count
-  was wrong; compare with `arrange` in `runtime-helper/public/vendor` before
-  blaming the plugin.
+  was wrong; compare with `arrange` in `runtime-helper/public/vendor` and the
+  `<section>Mix` strips in `lua/strdl/mixer.lua` before blaming the plugin.
 - **T3 motif or layer case fails** — record the chosen style/layers and the
   exact `*Notes` or `*Voice` line; compare with `advanced.strudel` and
   `layers.strudel` in `tests/fixtures/scaffold/` before blaming the generator.

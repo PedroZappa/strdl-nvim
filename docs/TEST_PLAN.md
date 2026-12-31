@@ -1,9 +1,9 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Last recorded gate (2026-12-29):** `NO_COLOR=1 make verify` passed 1229/1229
-checks across 74 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict
-JS types, 80-column Markdown, whitespace, structured health) after the ADR-0084
-parser pin; helper runtime pins are in
+**Last recorded gate (2026-12-30):** `NO_COLOR=1 make verify` passed 1342/1342
+checks across 79/79 specs (Lua syntax, `tests/run.sh`, typed in-code docs,
+strict JS types, 80-column Markdown, whitespace, structured health) on the next
+unreleased minor candidate; helper runtime pins are in
 `runtime-helper/package-lock.json` (ADR-0066). Required CI
 is defined in `.github/workflows/test.yml` (Linux/macOS, Neovim 0.11/stable,
 Node 24); Windows and nightly versions are advisory. Required CI run
@@ -5838,7 +5838,7 @@ the remaining release-precondition defects:
 - Updated `tests/helper/effects-wizard.test.mjs` and `docs/EFFECTS_MANUAL.md`;
   `NO_COLOR=1 make verify` 1312/1312 checks across 77/77 specs.
 
-### Global mixer presets over Strudel buses (R-147 / ADR-0094, 2026-12-30)
+### Global mixer presets over Strudel buses (R-147 / ADR-0094/0095, 2026-12-30)
 
 - Phase 0 real-engine probe (`tests/integration/real_mixer.mjs`, opt-in
   `make real-mixer`) established pinned bus semantics: numeric bus ids,
@@ -5847,14 +5847,94 @@ the remaining release-precondition defects:
   `u.set is not a function`.
 - Added `lua/strdl/mixer.lua` (built-in `dry`, `studio`, `warm` presets, strict
   JSON extension validation, bounded generated marker block with dry
-  compensation and one-undo apply/swap/off), `effects.mixer` config,
-  `:StrdlMixer` / `<leader>sP`, and mixer block acceptance in
-  `scaffold.validate`.
-- Deterministic coverage: `tests/unit/mixer_spec.lua` (4 cases), plus updated
-  command, mapping and surface index specs; 1317/1317 checks across 78/78
-  specs in `NO_COLOR=1 make verify`.
+  compensation, declaration-order `const <name>Mix = stack(...)` strips wired
+  into `arrange` in one undo step, one-undo apply/swap/off/toggle, remembered
+  preset/variant/live slider values, and `:StrdlMixerBus [effect]` additive
+  vetted buses wired to every track at 0.25 with dry compensation),
+  `lua/strdl/mixer_virtual.lua` (send-stem effect labels), `effects.mixer`
+  config, `:StrdlMixer` / `:StrdlMixerBus` / `<leader>sP`, and mixer block
+  acceptance in `scaffold.validate`.
+- ADR-0095 amended slider presentation: one aligned virtual row below lines
+  whose EOL bars would exceed 80 display columns, bars aligned to parent effect
+  method names, exact `v:virtnum` mouse hit rows, live send/dry sliders under
+  the `sliders` variant, and dry-only strips for unsent audio tracks.
+- ADR-0096 added theme-linked `StrdlSlider<Effect>` groups for each vetted bus
+  chain and the send stems feeding it; live `set_value` keeps the group.
+- ADR-0097 grouped distortion/modulation buses (`acid`, `lofi`, `pulse`,
+  `tape`) under the purple `Statement` link and coloured mixer dry-stem
+  `.gain(...)` bars `StrdlSliderWarm`.
+- Deterministic coverage: `tests/unit/mixer_spec.lua` (12 cases),
+  `tests/unit/mixer_virtual_spec.lua` (2 cases), `tests/unit/slider_spec.lua`
+  (10 cases), plus updated command, mapping and surface index specs;
+  `NO_COLOR=1 make verify` 1338/1338 checks across 79/79 specs.
 - `make real-mixer` passed 6/6 shapes with zero eval errors, including all
-  generated built-in presets.
-- Added opt-in `make mixer-wizard` (`scripts/mixer-wizard.mjs`,
-  `docs/MIXER_MANUAL.md`, `tests/helper/mixer-wizard.test.mjs`): 6 human cases
-  across T1 apply/inspect, T2 swap/extend and STRESS shared-bus playback.
+  generated built-in presets (`studio` 20 pattern events after the `outro`
+  delay send).
+- Opt-in `make mixer-wizard` (`scripts/mixer-wizard.mjs`,
+  `docs/MIXER_MANUAL.md`, `tests/helper/mixer-wizard.test.mjs`): 10 human cases
+  across T1 apply/inspect, T2 swap/extend (including toggle memory, live send
+  sliders, added buses and bus slider colours) and STRESS shared-bus playback.
+  Operator recorded `pass` verdicts for MX001–MX008 and MX030 (9 of 10 cases)
+  in `tests/fixtures/mixer-wizard/results/`; the latest MX002 pass after the
+  `outro` delay change is `2026-12-30T20-36-05-799Z.jsonl`. MX009
+  (`bus-slider-colors`) was added after that walk and still needs an operator
+  verdict before the release cut.
+
+### Pre-release full audit (2026-12-30)
+
+Four-area audit (code, security, tests/CI, release docs) of the next unreleased
+minor candidate on `main`, with remediation and regression coverage:
+
+- **Mixer bus wiring defect (Medium, fixed):** after a preset rewrote `arrange`
+  entries to generated `<name>Mix` strips, `strdl.mixer.audio_bindings` no
+  longer recognized the underlying declared bindings. `:StrdlMixer dry` followed
+  by `:StrdlMixerBus warm` produced one bus with zero sends, contradicting
+  ADR-0095 and the command contract. Added `arranged_binding` to accept
+  `<name>Mix` / `<name>Mix<N>` references and a regression spec in
+  `tests/unit/mixer_spec.lua` covering both `dry` and a single-send custom
+  preset (red before the fix, green after). Updated the stale `warm` swap
+  assertion in the same spec to match the ADR-0095 dry-only strip contract.
+- **Release-doc defects (Low, fixed):** repaired a broken Markdown table row in
+  `docs/PLUGIN_SKELETON.md` and added the missing `:StrdlMixer` /
+  `:StrdlMixerBus` canonical surface rows; removed an undocumented Snacks
+  dashboard `S` binding claim from `docs/USER_MANUAL.md`; reconciled the
+  ADR-0095 slider key description with `slider_keys`; updated the 9-case counts
+  in `CHANGELOG.md` and `docs/TEST_PLAN.md` to the 10-case wizard catalog while
+  recording that MX009 has no operator verdict yet; corrected `docs/RELEASE.md`
+  status (`v1.9.0` tag at `a9b8b96`), compatibility matrix, stale `v1.8.0`
+  checkboxes, and added the next-minor readiness section.
+- **Security area:** no High/Critical/Medium security defects found in the
+  audited diff. Added effect buses remain restricted to the vetted
+  `strdl.effects` catalogue, JSON presets stay bounded and validated, and
+  generated identifiers stay within `^[%a_][%w_]*$`.
+- **Verification:** `NO_COLOR=1 make verify` 1342/1342 across 79/79 specs,
+  386 documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean; `make docs-tags && make clean`, `sh -n` on
+  `tests/run.sh` and `tests/integration/*.sh`, `git diff --check`,
+  `NO_COLOR=1 make perf-advisory` (eval median 0.034 ms / p95 0.088 ms,
+  frame median 0.001 ms, 0 overruns), `NO_COLOR=1 make perf-latency`
+  (`evaluate_muted` p50 102.48 ms / p95 103.36 ms, advisory only), and
+  `make real-mixer` (6/6 shapes, zero eval errors) all passed.
+- **Operator blockers remaining:** walk MX009 (`make mixer-wizard
+  ARGS="--only MX009-bus-slider-colors --run"`), run required CI on the final
+  candidate commit, reconcile the `main` / `dev` branch flow and release
+  grouping, then authorize the tag and GitHub release. No Git-mutating command,
+  tag, push or publication was performed by this audit.
+
+### Scaffold studio mixer (2026-12-30)
+
+- `lua/strdl/scaffold.generate` now embeds the shared built-in `studio` mixer
+  from `strdl.mixer.generate` by default (`mixer = 'off'` opts out), routing
+  `arrange` through dry-compensated `<section>Mix` strips wired to the `dub`
+  delay and `space` hall buses. `scaffold.arrange_sections` maps generated
+  `<section>Mix` tokens back to canonical section names so notices, the HUD
+  and statuslines keep `intro` / `verse` / `chorus` / `outro`.
+- `strdl.mixer.remember_arrange` and `restore_arrange` strip generated `Mix`
+  suffixes so `:StrdlMixer off` or toggle on a generated scaffold restores
+  bare arrange entries (fixed by `tests/unit/mixer_spec.lua` regression).
+- Deterministic gate: `NO_COLOR=1 make verify` 1346/1346 checks across 79/79
+  specs, 386 documented files, strict JS types, 80-column Markdown, whitespace
+  and structured health clean.
+- Opt-in real checks: `NO_COLOR=1 make real-scaffold` (15/15 committed
+  fixtures, including the new studio mixer, evaluated with zero `eval_error`)
+  and `NO_COLOR=1 make real-mixer` (6/6 bus shapes and built-in presets).

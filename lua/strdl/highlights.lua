@@ -1,17 +1,22 @@
 --- Colorscheme-aware highlight definitions for strdl.nvim UI groups.
 --
 -- Every `Strdl*` editor UI group links to a standard Neovim highlight group
--- instead of hardcoding RGB colors, so the sidebar, floats, picker and dashboard
--- follow the active colorscheme. Definitions use `default = true` and skip
--- groups the user or a colorscheme already defines. Canvas painter colors in
--- `visualization/` are pattern data, not editor UI, and are unaffected.
+-- instead of hardcoding RGB colors, so the sidebar, floats, picker, dashboard
+-- and per-effect mixer slider bars follow the active colorscheme. Definitions
+-- use `default = true` and skip groups the user or a colorscheme already
+-- defines. Canvas painter colors in `visualization/` are pattern data, not
+-- editor UI, and are unaffected.
 ---@module 'strdl.highlights'
+
+local effects = require('strdl.effects')
 
 local M = {}
 
 --- Map of plugin UI group names to standard Neovim highlight links.
 ---@type table<string, table>
 M.GROUPS = {
+  StrdlSlider = { link = 'Special' },
+  StrdlMixerEffect = { link = 'Comment' },
   StrdlGitModified = { link = 'DiagnosticWarn', bold = true },
   StrdlGitAdded = { link = 'DiagnosticOk', bold = true },
   StrdlGitUntracked = { link = 'DiagnosticInfo', bold = true },
@@ -48,6 +53,10 @@ M.GROUPS = {
   StrdlDashboardCommand = { link = 'Function' },
   StrdlDashboardNote = { link = 'Comment', italic = true },
 }
+
+for group, spec in pairs(effects.slider_highlights()) do
+  M.GROUPS[group] = spec
+end
 
 --- Define plugin UI highlight groups as theme-linked defaults.
 --

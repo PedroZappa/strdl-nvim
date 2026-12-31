@@ -15,37 +15,6 @@ local state = {
   augroup = nil,
 }
 
---- Map numeric bus ids to the effect chain controlling each bus.
----
---- Only bus chains inside the active mixer block are inspected. Chains resolve
---- through `strdl.effects` so static and slider variants share one name.
----@param lines string[] Buffer lines.
----@return table<number,string> Effect name per numeric bus id.
----@private
-local function bus_effects(lines)
-  local mixer = require('strdl.mixer')
-  local effects = require('strdl.effects')
-  local buses = {}
-  local in_block = false
-  for _, line in ipairs(lines) do
-    if line:sub(1, #mixer.BEGIN_PREFIX) == mixer.BEGIN_PREFIX then
-      in_block = true
-    elseif in_block and line == mixer.END_MARK then
-      in_block = false
-    elseif in_block then
-      local id, suffix = line:match('^s%("bus"%)%.n%((%d+)%)(.+)$')
-      if id then
-        local name = effects.effect_of(suffix)
-          or suffix:match('^%.([%w_]+)%s*%(')
-        if name then
-          buses[tonumber(id)] = name
-        end
-      end
-    end
-  end
-  return buses
-end
-
 --- Clear mixer effect labels for one buffer.
 ---@param bufnr bufnr Target buffer.
 ---@return nil Nothing; removes extmarks in this module's namespace.
@@ -67,11 +36,11 @@ function M.refresh(bufnr)
   if not vim.api.nvim_buf_is_valid(bufnr) then return 0 end
   clear_buffer(bufnr)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local buses = bus_effects(lines)
+  local mixer = require('strdl.mixer')
+  local buses = mixer.bus_effects(lines)
   if next(buses) == nil then return 0 end
   local count = 0
   local in_block = false
-  local mixer = require('strdl.mixer')
   for row, line in ipairs(lines) do
     if line:sub(1, #mixer.BEGIN_PREFIX) == mixer.BEGIN_PREFIX then
       in_block = true

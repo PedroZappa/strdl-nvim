@@ -284,7 +284,7 @@ test.run('commenting an effect line turns effects off cleanly', function()
   test.eq(scaffold.validate(commented), true,
     'commented-out effect line keeps the scaffold valid')
   test.ok(vim.tbl_contains(commented,
-    'arrange(') and vim.tbl_contains(commented, '  [4, intro],'),
+    'arrange(') and vim.tbl_contains(commented, '  [4, introMix],'),
     'arrange references stay unchanged')
 end)
 

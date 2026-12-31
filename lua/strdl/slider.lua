@@ -6,7 +6,10 @@
 -- `strdl.api.set_slider()`. The hidden page reads `sliderValues` at query time,
 -- so a playing set responds without re-evaluation (ADR-0070). Shared lines
 -- name each bar after its enclosing effect method (ADR-0090), and place bars
--- on one aligned virtual row below long lines (ADR-0095).
+-- on one aligned virtual row below long lines (ADR-0095), and tinted by the
+-- vetted effect of their mixer bus (ADR-0096). Bus chain lines carry the vetted
+-- effect name as virtual text after their last slider widget, on the same EOL
+-- row when it fits and otherwise at the end of the extra virtual row.
 ---@module 'strdl.slider'
 
 local M = {}
@@ -20,7 +23,7 @@ local VIRT_LINE_THRESHOLD = 80
 local DEFAULT_MIN = 0
 local DEFAULT_MAX = 1
 local DEFAULT_STEP_DIVISOR = 1000
-local MAX_SLIDERS = 32
+local MAX_SLIDERS = 128
 local refresh_extmark_warned = false
 
 local state = {
@@ -28,6 +31,7 @@ local state = {
   mouse_enabled = false,
   augroup = nil,
   buffers = {}, -- bufnr -> { [id] = { slider, extmark } }
+  labels = {}, -- bufnr -> { [row] = effect name }
   drag = nil, -- { bufnr, id } while an opt-in mouse drag is active
 }
 
@@ -300,6 +304,32 @@ local function bar_prefix(name)
   return name and name ~= '' and name .. ' ' or ''
 end
 
+--- Resolve the slider highlight group from a line's mixer bus context.
+---
+--- Bus chain bars take the vetted effect on that bus; instrument send stems
+--- take the effect of the bus they feed; dry-stem `.gain(...)` bars take the
+--- warm colour. Unrelated lines keep `StrdlSlider`.
+---@param line string Buffer line containing the slider call.
+---@param buses table<number,string> Effect name per numeric bus id.
+---@return string Highlight group name.
+---@private
+local function row_highlight(line, buses)
+  local effects = require('strdl.effects')
+  local bus_id = line:match('^s%("bus"%)%.n%((%d+)%)')
+  local name
+  if bus_id then
+    name = buses[tonumber(bus_id)]
+  else
+    local send_bus = line:match('^%s*%w+%.bus%((%d+)%)%.busgain%(')
+    if send_bus then
+      name = buses[tonumber(send_bus)]
+    elseif line:match('^%s*%w+%.gain%(') then
+      return effects.highlight('warm')
+    end
+  end
+  return effects.highlight(name)
+end
+
 --- Format the virtual-text bar label for one slider.
 ---
 --- When several sliders share one line, an optional effect name prefixes the
@@ -321,7 +351,8 @@ end
 --- Packs every tracked slider on `row` into a shared virtual line, padding
 --- each bar to the display column of its enclosing effect method name (falling
 --- back to the `slider(...)` call). Bars that would overlap move to an
---- additional virtual row below.
+--- additional virtual row below, and a mixer bus effect name is appended to the
+--- last virtual row as `StrdlMixerEffect` virtual text.
 ---@param bufnr bufnr Target buffer.
 ---@param row number 0-based definition row.
 ---@param tracked table Active slider entries for `bufnr`.
@@ -357,7 +388,7 @@ local function render_below_line(bufnr, row, tracked, lines, mark_id)
     local label = format_bar(entry.slider, entry.name)
     local label_width = vim.fn.strdisplaywidth(label)
     local prefix_width = vim.fn.strdisplaywidth(bar_prefix(entry.name))
-    chunks[#chunks + 1] = { label, 'StrdlSlider' }
+    chunks[#chunks + 1] = { label, entry.highlight or 'StrdlSlider' }
     entry.label_col = target
     entry.bar_col = target + prefix_width + 1
     entry.virt_row = #virt_lines + 1
@@ -366,6 +397,11 @@ local function render_below_line(bufnr, row, tracked, lines, mark_id)
   end
   if #chunks > 0 then
     virt_lines[#virt_lines + 1] = chunks
+  end
+  local trailing = (state.labels[bufnr] or {})[row]
+  if trailing and #virt_lines > 0 then
+    local last = virt_lines[#virt_lines]
+    last[#last + 1] = { ' ' .. trailing, 'StrdlMixerEffect' }
   end
   local opts = { virt_lines = virt_lines, virt_lines_above = false }
   if mark_id then opts.id = mark_id end
@@ -421,6 +457,7 @@ local function clear_buffer(bufnr)
     end
   end
   state.buffers[bufnr] = {}
+  state.labels[bufnr] = nil
   if state.drag and state.drag.bufnr == bufnr then state.drag = nil end
   for _, key in ipairs({
     '<Left>', '<Right>', '<C-Left>', '<C-Right>',
@@ -433,9 +470,9 @@ end
 --- Refresh slider extmarks and mappings for one buffer.
 ---
 --- Preserves live slider values across unrelated edits, but adopts edited
---- source values or bounds and forwards them to the runtime. When EOL bars
---- would exceed 80 display columns, sliders on that row share one aligned
---- virtual row below the definition (ADR-0095).
+--- source values or bounds and forwards them to the runtime. When EOL bars and
+--- any mixer bus effect label would exceed 80 display columns, sliders on that
+--- row share one aligned virtual row below the definition (ADR-0095).
 ---@param bufnr bufnr Target buffer.
 ---@return table[] Detected slider descriptors.
 ---@note Side effect: creates extmarks and buffer-local mappings; never edits buffer text.
@@ -443,8 +480,10 @@ function M.refresh(bufnr)
   if not vim.api.nvim_buf_is_valid(bufnr) then return {} end
   local tracked = state.buffers[bufnr] or {}
   state.buffers[bufnr] = tracked
+  state.labels[bufnr] = {}
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local sliders = find_slider_calls(lines)
+  local buses = require('strdl.mixer').bus_effects(lines)
   local active = {}
   local edited = {}
   --- @type table<number, table[]> Slider descriptors grouped by row.
@@ -482,6 +521,12 @@ function M.refresh(bufnr)
     end
   end
   for row, row_list in pairs(row_sliders) do
+    local line = lines[row + 1] or ''
+    local bus_id = line:match('^s%("bus"%)%.n%((%d+)%)')
+    local trailing = bus_id and buses[tonumber(bus_id)] or nil
+    state.labels[bufnr][row] = trailing
+    local trailing_width = trailing
+      and vim.fn.strdisplaywidth(' ' .. trailing) or 0
     local count = #row_list
     local eol_total = 0
     --- @type table<string, table> Prepared bar entries for this row.
@@ -496,10 +541,11 @@ function M.refresh(bufnr)
         slider = current, name = name, label_width = label_width,
         prefix_width = vim.fn.strdisplaywidth(bar_prefix(name)),
         extmark = previous and previous.extmark or nil,
+        highlight = row_highlight(lines[row + 1] or '', buses),
       }
     end
-    local eol = vim.fn.strdisplaywidth(lines[row + 1] or '')
-    if eol + eol_total > VIRT_LINE_THRESHOLD then
+    local eol = vim.fn.strdisplaywidth(line)
+    if eol + eol_total + trailing_width > VIRT_LINE_THRESHOLD then
       for _, slider in ipairs(row_list) do
         local item = prepared[slider.id]
         local entry = tracked[slider.id] or {}
@@ -507,6 +553,7 @@ function M.refresh(bufnr)
         -- Aligned virtual rows omit the effect prefix; column position already
         -- identifies the slider's purpose (ADR-0095).
         entry.name = nil
+        entry.highlight = item.highlight
         entry.label_width = vim.fn.strdisplaywidth(format_bar(item.slider, nil))
         tracked[slider.id] = entry
       end
@@ -516,8 +563,14 @@ function M.refresh(bufnr)
       for _, slider in ipairs(row_list) do
         local item = prepared[slider.id]
         local label = format_bar(item.slider, item.name)
+        local virt_text = { { label, item.highlight } }
+        local entry_trailing = nil
+        if trailing and slider == row_list[#row_list] then
+          entry_trailing = trailing
+          virt_text[#virt_text + 1] = { ' ' .. trailing, 'StrdlMixerEffect' }
+        end
         local opts = {
-          virt_text = { { label, 'StrdlSlider' } },
+          virt_text = virt_text,
           virt_text_pos = 'eol',
           hl_mode = 'combine',
         }
@@ -531,6 +584,7 @@ function M.refresh(bufnr)
             slider = item.slider, extmark = mark, label_col = label_col,
             bar_col = label_col + item.prefix_width + 1,
             label_width = item.label_width, name = item.name,
+            highlight = item.highlight, trailing = entry_trailing,
             below_line = false, virt_row = nil,
           }
           row_offset = row_offset + item.label_width + 1
@@ -611,9 +665,14 @@ function M.set_value(bufnr, id, raw_value)
     local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
     render_below_line(bufnr, slider.row, state.buffers[bufnr], lines, entry.extmark)
   else
+    local virt_text = { { format_bar(slider, entry.name),
+      entry.highlight or 'StrdlSlider' } }
+    if entry.trailing then
+      virt_text[#virt_text + 1] = { ' ' .. entry.trailing, 'StrdlMixerEffect' }
+    end
     local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, slider.row, 0, {
       id = entry.extmark,
-      virt_text = { { format_bar(slider, entry.name), 'StrdlSlider' } },
+      virt_text = virt_text,
       virt_text_pos = 'eol',
       hl_mode = 'combine',
     })
@@ -879,7 +938,7 @@ function M.setup(opts)
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil
   end
-  vim.api.nvim_set_hl(0, 'StrdlSlider', { link = 'Special' })
+  require('strdl.highlights').ensure()
   state.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd('User', {
     group = state.augroup,
@@ -928,6 +987,7 @@ function M.shutdown()
   end
   state.drag = nil
   state.buffers = {}
+  state.labels = {}
 end
 
 return M

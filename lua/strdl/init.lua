@@ -60,9 +60,10 @@ local api_names = {
   'install_runtime',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
-  'checkhealth', 'on_filetype', 'metadata', 'scaffold', 'scaffold_wizard',
+  'checkhealth', 'on_filetype', 'new_buffer', 'metadata', 'scaffold', 'scaffold_wizard',
   'scaffold_retune', 'scaffold_tempo', 'scaffold_layer', 'scaffold_harmony',
-  'scaffold_section', 'apply_effect', 'mixer', 'mixer_toggle', 'preview',
+  'scaffold_section', 'apply_effect', 'mixer', 'mixer_toggle', 'mixer_bus',
+  'preview',
 }
 for _, name in ipairs(api_names) do
   M[name] = api[name]

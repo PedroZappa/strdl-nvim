@@ -23,7 +23,7 @@ const DEFAULT_MAX = 1;
 /** Divisor for the default step when omitted. */
 const DEFAULT_STEP_DIVISOR = 1000;
 /** Maximum number of slider controls per buffer. */
-const MAX_SLIDERS = 32;
+const MAX_SLIDERS = 128;
 
 /**
  * Build the stable id for one buffer offset.

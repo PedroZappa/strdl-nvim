@@ -415,11 +415,12 @@ end
 ---
 ---@param bufnr bufnr Target buffer.
 ---@param name string|nil Chain name, or `'clear'` to remove the active chain.
----@param use_sliders boolean|nil Prefer the slider variant when available.
+---@param use_sliders boolean|nil Prefer sliders by default; false selects static.
 ---@param row number|nil Zero-based row override for deterministic tests.
 ---@return table|nil Result `{ bufnr, row, name, variant, applied, line }`.
 ---@return table|nil Error with `code` and `message`.
 function M.apply(bufnr, name, use_sliders, row)
+  local sliders = use_sliders ~= false
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   local target = resolve_target(bufnr, row)
   if not target then
@@ -434,7 +435,7 @@ function M.apply(bufnr, name, use_sliders, row)
   end
   local suffix = nil
   if name ~= nil and name ~= 'clear' then
-    suffix = effects.chain(name, use_sliders)
+    suffix = effects.chain(name, sliders)
     if not suffix then
       local err = fail('invalid_effect', 'unknown effect chain: ' .. tostring(name))
       report(err)
@@ -443,7 +444,7 @@ function M.apply(bufnr, name, use_sliders, row)
   end
   local active = active_effect(bufnr, target)
   local requested_variant = name and effects.get(name)
-    and (use_sliders and effects.get(name).slider_chain) and 'sliders' or 'static'
+    and (sliders and effects.get(name).slider_chain) and 'sliders' or 'static'
   local toggling = suffix ~= nil and active
     and active.name == name and active.variant == requested_variant
   local applying = suffix ~= nil and not toggling
@@ -547,21 +548,22 @@ end
 --- for slider variants so bounds and steps are easy to read (ADR-0089).
 ---@param bufnr bufnr Target buffer.
 ---@param name string|nil Chain name or `'clear'`.
----@param use_sliders boolean|nil Prefer the slider variant.
+---@param use_sliders boolean|nil Prefer sliders by default; false selects static.
 ---@param row number|nil Zero-based row override.
 ---@return string[] Preview lines for a float pane.
 function M.preview(bufnr, name, use_sliders, row)
+  local sliders = use_sliders ~= false
   local target = resolve_target(bufnr, row)
   if not target then
     return { 'No instrument expression under the cursor.' }
   end
-  local suffix = name and name ~= 'clear' and effects.chain(name, use_sliders) or nil
+  local suffix = name and name ~= 'clear' and effects.chain(name, sliders) or nil
   if name and name ~= 'clear' and not suffix then
     return { 'Unknown effect: ' .. tostring(name) }
   end
   local active = active_effect(bufnr, target)
   local entry = name and effects.get(name) or nil
-  local variant = (use_sliders and entry and entry.slider_chain)
+  local variant = (sliders and entry and entry.slider_chain)
     and 'sliders' or 'static'
   if suffix then
     if active and active.name == name and active.variant == variant then

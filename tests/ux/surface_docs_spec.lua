@@ -104,7 +104,7 @@ test.run('surface command indexes cover every registered command', function()
     end
   end
   table.sort(names)
-  test.eq(#names, 57, 'all 57 registered commands exist')
+  test.eq(#names, 59, 'all 59 registered commands exist')
   test.ok(read('lua/strdl/commands.lua'):find("local SCOPES = .*'mini'", 1, false) ~= nil,
     'command scope completion includes mini')
 

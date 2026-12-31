@@ -7,6 +7,7 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 
 local test = require('tests.testutil')
 local slider = require('strdl.slider')
+local highlights = require('strdl.highlights')
 
 slider.setup({ enabled = true })
 
@@ -456,6 +457,325 @@ test.run('consecutive virtual rows accept mouse input only on their own row', fu
   test.eq(next(hits(2, -1)), nil, 'following line does not accept previous virtual bars')
   vim.api.nvim_buf_delete(bufnr, { force = true })
   slider.setup({ enabled = true, mouse = false })
+end)
+
+--- Collect slider bar highlight groups by zero-based row for one buffer.
+---@param bufnr bufnr Target buffer.
+---@return table<number,string[]> Highlight groups in render order.
+---@private
+local function slider_highlights(bufnr)
+  local ns = vim.api.nvim_create_namespace('strdl_slider')
+  local out = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1,
+    { details = true })) do
+    local groups = out[mark[2]] or {}
+    local chunks = mark[4].virt_text or {}
+    for _, chunk in ipairs(chunks) do
+      if chunk[2]:find('StrdlSlider', 1, true) then
+        groups[#groups + 1] = chunk[2]
+      end
+    end
+    for _, virtual_line in ipairs(mark[4].virt_lines or {}) do
+      for _, chunk in ipairs(virtual_line) do
+        if chunk[2]:find('StrdlSlider', 1, true) then
+          groups[#groups + 1] = chunk[2]
+        end
+      end
+    end
+    out[mark[2]] = groups
+  end
+  return out
+end
+
+--- Mixer bus and send sliders carry the colour of their effect type.
+test.run('mixer bus sliders use dedicated effect colours', function()
+  local mixer = require('strdl.mixer')
+  local effects = require('strdl.effects')
+  local scaffold = require('strdl.scaffold')
+  slider.setup({ enabled = true, mouse = false })
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, scaffold.lines())
+  local _, err = mixer.apply(bufnr, 'studio', { variant = 'sliders' })
+  test.eq(err, nil, 'studio sliders applies')
+
+  local found = slider.refresh(bufnr)
+  test.ok(#found > 0, 'mixer exposes slider controls')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local buses = mixer.bus_effects(lines)
+  test.eq(buses[1], 'dub', 'bus 1 resolves dub')
+  test.eq(buses[2], 'space', 'bus 2 resolves space')
+  local grouped = slider_highlights(bufnr)
+  local bus_bars, send_bars, dry_bars = 0, 0, 0
+  for row, line in ipairs(lines) do
+    local groups = grouped[row - 1] or {}
+    local bus_id, suffix = line:match('^s%("bus"%)%.n%((%d+)%)(.+)$')
+    local send_bus = line:match('^%s*%w+%.bus%((%d+)%)%.busgain%(')
+    local dry = line:match('^%s*%w+%.gain%(')
+    if bus_id then
+      local expected = effects.highlight(effects.effect_of(suffix))
+      test.ok(#groups >= 1, 'bus chain row ' .. row .. ' renders bars')
+      for _, group in ipairs(groups) do
+        test.eq(group, expected, 'bus chain bars share the ' .. expected .. ' colour')
+      end
+      bus_bars = bus_bars + #groups
+    elseif send_bus then
+      local expected = effects.highlight(buses[tonumber(send_bus)])
+      test.eq(#groups, 1, 'send stem row ' .. row .. ' renders one bar')
+      test.eq(groups[1], expected, 'send bar matches its bus effect colour')
+      send_bars = send_bars + 1
+    elseif dry and #groups > 0 then
+      test.eq(groups[1], 'StrdlSliderWarm', 'dry stem gain uses the warm colour')
+      dry_bars = dry_bars + 1
+    end
+  end
+  test.eq(bus_bars, 6, 'two bus chains render three dub and three space bars')
+  test.eq(send_bars, 8, 'eight send stems are coloured by their bus')
+  test.ok(dry_bars > 0, 'dry stems are rendered with the warm colour')
+
+  local added, add_err = mixer.add_bus(bufnr, 'warm')
+  test.eq(add_err, nil, 'added warm bus applies')
+  test.eq(added.bus_id, 3, 'warm occupies bus 3')
+  slider.refresh(bufnr)
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  buses = mixer.bus_effects(lines)
+  test.eq(buses[3], 'warm', 'bus 3 resolves warm')
+  grouped = slider_highlights(bufnr)
+  local warm_chain, warm_sends = 0, 0
+  for row, line in ipairs(lines) do
+    local groups = grouped[row - 1] or {}
+    if line:match('^s%("bus"%)%.n%(3%)') then
+      for _, group in ipairs(groups) do
+        test.eq(group, 'StrdlSliderWarm', 'warm bus chain uses StrdlSliderWarm')
+      end
+      warm_chain = warm_chain + #groups
+    end
+    if line:match('^%s*%w+%.bus%(3%)%.busgain%(') then
+      test.eq(groups[1], 'StrdlSliderWarm', 'warm send stem uses StrdlSliderWarm')
+      warm_sends = warm_sends + 1
+    end
+  end
+  test.eq(warm_chain, 2, 'warm bus chain renders two slider bars')
+  test.eq(warm_sends, 4, 'four warm send stems are coloured')
+
+  local added_tape, tape_err = mixer.add_bus(bufnr, 'tape')
+  test.eq(tape_err, nil, 'added tape bus applies')
+  test.eq(added_tape.bus_id, 4, 'tape occupies bus 4')
+  slider.refresh(bufnr)
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  grouped = slider_highlights(bufnr)
+  local tape_chain, tape_sends = 0, 0
+  for row, line in ipairs(lines) do
+    local groups = grouped[row - 1] or {}
+    if line:match('^s%("bus"%)%.n%(4%)') then
+      for _, group in ipairs(groups) do
+        test.eq(group, 'StrdlSliderTape', 'tape bus chain uses StrdlSliderTape')
+      end
+      tape_chain = tape_chain + #groups
+    end
+    if line:match('^%s*%w+%.bus%(4%)%.busgain%(') then
+      test.eq(groups[1], 'StrdlSliderTape', 'tape send stem uses StrdlSliderTape')
+      tape_sends = tape_sends + 1
+    end
+  end
+  test.eq(tape_chain, 3, 'tape bus chain renders three slider bars')
+  test.eq(tape_sends, 4, 'four tape send stems are coloured')
+  test.eq(highlights.GROUPS.StrdlSliderTape.link, effects.PURPLE_LINK,
+    'tape sliders use the purple theme link')
+
+  local warm_bus = nil
+  for _, descriptor in ipairs(slider.refresh(bufnr)) do
+    if descriptor.effect == 'lpf' and descriptor.row > 0 then
+      local line = lines[descriptor.row + 1] or ''
+      if line:find('s%("bus"%)%.n%(3%)', 1, false) then
+        warm_bus = descriptor
+        break
+      end
+    end
+  end
+  test.ok(warm_bus ~= nil, 'warm bus slider is tracked')
+  test.eq(slider.set_value(bufnr, warm_bus.id, 800), true,
+    'live update on the warm bus slider succeeds')
+  grouped = slider_highlights(bufnr)
+  test.eq(grouped[warm_bus.row][1], 'StrdlSliderWarm',
+    'live update preserves the dedicated bus colour')
+
+  local _, off_err = mixer.apply(bufnr, 'off')
+  test.eq(off_err, nil, 'mixer off succeeds')
+  test.eq(next(slider.refresh(bufnr)), nil, 'off removes all bus sliders')
+  test.eq(next(slider_highlights(bufnr)), nil, 'off clears coloured slider bars')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Collect extmarks on one row via a full-buffer query and row filter.
+---@param bufnr bufnr Target buffer.
+---@param ns number Extmark namespace.
+---@param row number Zero-based row.
+---@return table[] Extmark tuples with details.
+---@private
+local function row_extmarks(bufnr, ns, row)
+  local out = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1,
+    { details = true })) do
+    if mark[2] == row then out[#out + 1] = mark end
+  end
+  return out
+end
+
+--- Return the trailing `StrdlMixerEffect` label chunk on one row, if present.
+---@param bufnr bufnr Target buffer.
+---@param row number Zero-based row to inspect.
+---@return table|nil Final effect chunk `{ text, hl }`, or nil.
+---@private
+local function trailing_effect(bufnr, row)
+  local ns = vim.api.nvim_create_namespace('strdl_slider')
+  for _, mark in ipairs(row_extmarks(bufnr, ns, row)) do
+    local virt_lines = mark[4].virt_lines
+    if virt_lines and #virt_lines > 0 then
+      local last = virt_lines[#virt_lines]
+      local tail = last[#last]
+      if tail and tail[2] == 'StrdlMixerEffect' then return tail end
+    end
+    for _, chunk in ipairs(mark[4].virt_text or {}) do
+      if chunk[2] == 'StrdlMixerEffect' then return chunk end
+    end
+  end
+  return nil
+end
+
+--- Bus chain lines label their last slider widget with the effect name: EOL
+--- when the label fits within the width budget, otherwise at the end of the
+--- extra virtual row (ADR-0095).
+test.run('bus chains append their effect name after the last slider widget', function()
+  local mixer = require('strdl.mixer')
+  local scaffold = require('strdl.scaffold')
+  slider.setup({ enabled = true, mouse = false })
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, scaffold.lines())
+  local _, err = mixer.apply(bufnr, 'studio', { variant = 'sliders' })
+  test.eq(err, nil, 'studio sliders applies')
+  local found = slider.refresh(bufnr)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local buses = mixer.bus_effects(lines)
+  local ns = vim.api.nvim_create_namespace('strdl_slider')
+  local checked = 0
+  for row, line in ipairs(lines) do
+    local bus_id = line:match('^s%("bus"%)%.n%((%d+)%)')
+    if bus_id then
+      local tail = trailing_effect(bufnr, row - 1)
+      test.ok(tail ~= nil, 'bus ' .. bus_id .. ' carries an effect label')
+      test.eq(tail[1], ' ' .. buses[tonumber(bus_id)],
+        'bus ' .. bus_id .. ' label matches its vetted effect')
+      local marks = row_extmarks(bufnr, ns, row - 1)
+      local virt_lines = marks[1][4].virt_lines
+      test.ok(virt_lines ~= nil, 'long bus chain uses an extra virtual row')
+      local last = virt_lines[#virt_lines]
+      test.eq(last[#last][1], tail[1], 'effect label ends the extra virtual row')
+      test.eq(last[#last][2], 'StrdlMixerEffect',
+        'extra virtual row label uses the mixer effect highlight')
+      test.ok(last[#last - 1][2]:find('StrdlSlider', 1, true) ~= nil,
+        'effect label follows the last slider bar')
+      checked = checked + 1
+    end
+  end
+  test.eq(checked, 2, 'both studio bus chains are labelled')
+  local chain_slider
+  for _, descriptor in ipairs(found) do
+    if lines[descriptor.row + 1]:find('^s%("bus"%)%.n%(1%)', 1, false) then
+      chain_slider = descriptor
+      break
+    end
+  end
+  test.ok(chain_slider ~= nil, 'dub chain slider is tracked')
+  test.eq(slider.set_value(bufnr, chain_slider.id, 0.2), true,
+    'live update on the bus chain succeeds')
+  test.eq(trailing_effect(bufnr, chain_slider.row)[1], ' dub',
+    'live update keeps the effect label at the end of the virtual row')
+  local _, off_err = mixer.apply(bufnr, 'off')
+  test.eq(off_err, nil, 'mixer off succeeds')
+  test.eq(trailing_effect(bufnr, chain_slider.row), nil,
+    'removing the mixer clears the effect label')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- A short bus chain fits its label at EOL; one extra gain call exceeds the
+--- width budget and moves the same label to the end of the extra virtual row.
+test.run('bus chain effect label switches from EOL to the virtual row at MAX_WIDTH', function()
+  slider.setup({ enabled = true, mouse = false })
+  local prefix = 's("bus").n(1)'
+  local tail_expr = '.lpf(slider(1200, 200, 4000, 50))'
+  local short_line = prefix .. tail_expr
+  local long_line = prefix .. tail_expr .. string.rep('.gain(1)', 2)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+    '// @strdl mixer: begin custom',
+    short_line,
+    long_line,
+    '// @strdl mixer: end',
+  })
+  local found = slider.refresh(bufnr)
+  test.eq(#found, 2, 'both bus chain sliders are detected')
+  local ns = vim.api.nvim_create_namespace('strdl_slider')
+  local short_mark = row_extmarks(bufnr, ns, 1)[1]
+  local long_mark = row_extmarks(bufnr, ns, 2)[1]
+  test.ok(short_mark[4].virt_text ~= nil, 'short bus chain keeps EOL bars')
+  local short_tail = trailing_effect(bufnr, 1)
+  test.ok(short_tail ~= nil, 'short bus chain carries the effect label')
+  test.eq(short_tail[1], ' lpf', 'short bus chain label matches its first method')
+  test.eq(short_mark[4].virt_text[#short_mark[4].virt_text][1], short_tail[1],
+    'short bus chain ends with the effect label')
+  test.eq(short_mark[4].virt_text[#short_mark[4].virt_text][2],
+    'StrdlMixerEffect', 'EOL effect label uses the mixer effect highlight')
+  test.ok(long_mark[4].virt_lines ~= nil, 'wider bus chain uses a virtual row')
+  local last_virt = long_mark[4].virt_lines[#long_mark[4].virt_lines]
+  test.eq(last_virt[#last_virt][1], ' lpf',
+    'over-budget bus chain ends its virtual row with the effect label')
+  test.eq(last_virt[#last_virt][2], 'StrdlMixerEffect',
+    'virtual-row effect label uses the mixer effect highlight')
+  test.eq(slider.set_value(bufnr, found[2].id, 2000), true,
+    'live update on the EOL label case succeeds')
+  short_mark = row_extmarks(bufnr, ns, 1)[1]
+  test.eq(short_mark[4].virt_text[#short_mark[4].virt_text][1], ' lpf',
+    'live update keeps the EOL effect label')
+  test.eq(trailing_effect(bufnr, 0), nil, 'marker line has no effect label')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Sixteen default-slider buses with eight instruments stay live past 32 bars.
+test.run('slider detection tracks a full sixteen-bus default-slider mixer', function()
+  local mixer = require('strdl.mixer')
+  local scaffold = require('strdl.scaffold')
+  local buses, sends = {}, {}
+  for index = 1, 16 do
+    buses[index] = { name = 'b' .. tostring(index), chain = 'dub' }
+  end
+  for _, instrument in ipairs({
+    'intro', 'verse', 'chorus', 'outro', 'bridge', 'break', 'coda', 'finale',
+  }) do
+    sends[instrument] = {}
+    for _, bus in ipairs(buses) do
+      sends[instrument][bus.name] = 0.02
+    end
+  end
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  local base = scaffold.generate({ mixer = 'off' })
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, base)
+  local _, apply_err = mixer.apply(bufnr, 'heavy',
+    { source = { heavy = { buses = buses, sends = sends } } })
+  test.eq(apply_err, nil, 'sixteen-bus default-slider mixer applies')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local expected = 0
+  for _, line in ipairs(lines) do
+    for _ in line:gmatch('slider%(') do expected = expected + 1 end
+  end
+  test.ok(expected > 32, 'generated mixer exceeds the old 32-slider ceiling')
+  local found = slider.refresh(bufnr)
+  test.eq(#found, expected, 'every slider call gets a live bar')
+  test.eq(slider.set_value(bufnr, found[40].id, 0.5), true,
+    'a slider past index 32 accepts live updates')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
 test.finish()

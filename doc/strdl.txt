@@ -281,6 +281,8 @@ Call strdl.setup() once during startup. Defaults:
       config_file = '.strdl/config.json',
       sample_root = 'samples',
       store_state = true, -- false disables recents/favorites storage
+      -- false = STRUDEL_VAULT_PATH, then ~/C0D3/STRUDEL/strudel.vault
+      vault_dir = false,
     },
 
     session = { persist = false }, -- opt-in; explicit strdl.session.save() writes state
@@ -780,7 +782,11 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   with a leftmost tie. visual.slider.mouse defaults true for
   <LeftMouse>/<LeftDrag> slider dragging without buffer edits or weaker
   slider.set validation; set it false to opt out (R-134, ADR-0075,
-  ADR-0088).
+  ADR-0088). Mixer bus chain and send-stem bars use a theme-linked
+  StrdlSlider<Effect> group per vetted effect (ADR-0096); distortion and
+  modulation buses (acid, lofi, pulse, tape) share the purple Statement link
+  and dry-stem .gain(...) bars use StrdlSliderWarm (ADR-0097). Override any
+  single group with :highlight StrdlSliderDub guifg=... .
 - Opt-in full-window background visuals place a translucent dark scrim at
   zindex -1 above the visual layers and a high-contrast window-local
   winhighlight profile so source stays legible over any colour; both default on
@@ -896,8 +902,10 @@ or <leader>sM inserts or updates this header in one undo step, prefilled from
 the existing values; cancelling changes nothing and no code is evaluated.
 :StrdlScaffold or <leader>sC inserts a C major, 120 BPM intro/verse/chorus/
 outro template with SCALE/BPM/BEATS constants, setcpm, four decoupled mini-
-notation *Notes strings and *Voice instrument bindings, @strdl metadata and
-one arrange timeline at the cursor in one undo step. :StrdlScaffoldWizard or
+notation *Notes strings and *Voice instrument bindings, @strdl metadata, a
+marker-delimited studio mixer (delay and hall buses with dry-compensated
+<section>Mix strips for the four tracks) and one arrange timeline routed
+through those strips at the cursor in one undo step. :StrdlScaffoldWizard or
 <leader>sW opens a built-in fuzzy float picker with live generated-source
 preview (no Telescope needed) for a bundled starting style (custom /
 minimal / house / techno / breakbeat / ambient / jazz / cinematic) or, in
@@ -1135,7 +1143,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 57 :Strdl* commands below are live thin wrappers over the Lua API in
+All 59 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1149,6 +1157,19 @@ command index see docs/COMMANDS.md.
                                     highlight groups.
 :StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/mini/
                                    buffer; no argument means buffer.
+:StrdlNew                          Open a new unnamed, listed Strudel buffer
+                                    with filetype strudel in the current
+                                    window, then :lcd into the Strudel Vault
+                                    so :w <name>.strdl saves there by default.
+                                    The vault comes from workspace.vault_dir,
+                                    STRUDEL_VAULT_PATH, or
+                                    ~/C0D3/STRUDEL/strudel.vault; a missing
+                                    directory warns and leaves cwd unchanged.
+                                    :StrdlScaffold, :StrdlScaffoldWizard and
+                                    :StrdlMixer can edit it before the operator
+                                    chooses a path with :w <name>.strdl.
+                                    Refuses to abandon a modified buffer; no
+                                    eval, prompt or write.
 :StrdlMetadata                     Insert or update the @strdl title/tags/
                                    description header in the current Strudel
                                    buffer as one undoable change; prompts use
@@ -1156,9 +1177,10 @@ command index see docs/COMMANDS.md.
                                    changes nothing, and no code is evaluated.
 :StrdlScaffold                     Insert a C major, 120 BPM intro/verse/
                                    chorus/outro scaffold with setcpm, scale
-                                   degrees, metadata and one arrange timeline
-                                   as one undoable change. No prompt,
-                                   evaluation or session start.
+                                   degrees, metadata, a studio mixer over the
+                                   four tracks and one arrange timeline as one
+                                   undoable change. No prompt, evaluation or
+                                   session start.
 :StrdlScaffoldWizard               Prompt for key, mode, motif style, BPM,
                                    beats per cycle, section cycles, per-section
                                    instruments and optional drums/bass/synth
@@ -1182,14 +1204,20 @@ command index see docs/COMMANDS.md.
                                    on the instrument under the cursor. No
                                    argument opens the fuzzy effect picker;
                                    <Tab> toggles static/sliders with preview.
+                                   sliders is the default; static is fixed.
 :StrdlMixer [preset|off|toggle] [variant]
                                    Apply, refresh, toggle, swap or remove an
                                    opt-in global mixer over shared buses.
                                    `toggle` and `off` remember the preset,
                                    variant and live bus slider values; no name
                                    refreshes or restores that setting.
-                                   variant is static or sliders (ADR-0095).
+                                   variant is static or sliders; sliders is
+                                   the default (ADR-0095, ADR-0099).
                                    <leader>sP applies, refreshes or restores.
+:StrdlMixerBus [effect]            Add a vetted effect bus wired to every
+                                   track in the active mixer at 0.25 with dry
+                                   compensation; no argument opens the fuzzy
+                                   effect picker (ADR-0095).
 :StrdlScaffoldSection [cycle]      Report the live arrange section from the
                                    runtime clock (cps * time), or the section
                                    owning an explicit zero-based cycle.
@@ -1460,6 +1488,7 @@ history, and log view helpers:
   strdl.set_slider(id, value, callback)
   strdl.checkhealth()
   strdl.on_filetype(bufnr)
+  strdl.new_buffer()
 <
 
 strdl.restart_lsp() re-registers and re-enables the built-in config;

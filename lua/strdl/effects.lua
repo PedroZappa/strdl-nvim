@@ -77,6 +77,66 @@ local LIBRARY = {
 
 M.LIBRARY = LIBRARY
 
+--- Theme-linked core group for distortion and modulation effect buses.
+---
+--- `Statement` is purple in Dracula; linking instead of hardcoding an RGB
+--- value keeps every `Strdl*` UI group colorscheme-aware (ADR-0096/0097).
+M.PURPLE_LINK = 'Statement'
+
+--- Vetted chains in the distortion/modulation colour category.
+---@type table<string,boolean>
+M.PURPLE_EFFECTS = {
+  acid = true,
+  lofi = true,
+  pulse = true,
+  tape = true,
+}
+
+--- Core highlight groups linked by each vetted effect's dedicated slider bar.
+---
+--- Groups stay theme-linked so mixer bus sliders follow the active colorscheme.
+--- Distortion and modulation chains share the purple `M.PURPLE_LINK`, while
+--- warm/gain bars use `DiagnosticWarn` and other categories stay distinct
+--- (ADR-0096/0097).
+---@type table<string,string>
+local SLIDER_LINKS = {
+  acid = M.PURPLE_LINK,
+  dub = 'DiagnosticInfo',
+  lofi = M.PURPLE_LINK,
+  panned = 'Type',
+  pluck = 'DiagnosticOk',
+  pulse = M.PURPLE_LINK,
+  space = 'Special',
+  tape = M.PURPLE_LINK,
+  warm = 'DiagnosticWarn',
+}
+
+--- Return the dedicated slider highlight groups for every vetted effect.
+---
+--- Each key is `StrdlSlider<Effect>` and each value is a theme-linked highlight
+--- spec suitable for `strdl.highlights.GROUPS`.
+---@return table<string,table> Map of highlight group name to definition.
+function M.slider_highlights()
+  local out = {}
+  for name, link in pairs(SLIDER_LINKS) do
+    out['StrdlSlider' .. name:gsub('^%l', string.upper)] = { link = link }
+  end
+  return out
+end
+
+--- Return the slider highlight group for one vetted effect name.
+---
+--- Unknown or nil names fall back to `StrdlSlider` so non-mixer and edited
+--- lines keep the default bar colour.
+---@param name string|nil Vetted effect chain name.
+---@return string Highlight group name.
+function M.highlight(name)
+  if type(name) ~= 'string' or not SLIDER_LINKS[name] then
+    return 'StrdlSlider'
+  end
+  return 'StrdlSlider' .. name:gsub('^%l', string.upper)
+end
+
 --- Return the sorted catalogue names.
 ---@return string[] Alphabetically sorted chain names.
 function M.names()

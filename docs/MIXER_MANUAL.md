@@ -16,20 +16,23 @@ levels, using the pinned Strudel `bus`, `busgain`, `dry` and `s("bus")`
 controls (ADR-0094, ADR-0095). `toggle` and `off` remember the active preset,
 variant and live bus slider values; no preset name refreshes an active block
 or restores that memory. Arrange entries route through generated mix stacks,
-and each send stem carries an effect-name virtual-text label. This walk
+and each send stem and bus chain carries an effect-name virtual-text label.
+This walk
 covers generated bus code, dry compensation, preset swap, off/undo, bounded
-project JSON presets and shared bus playback.
+project JSON presets, default sliders with explicit `static` opt-out and shared
+bus playback.
 
 ## 2. Tiers
 
 | Tier | Name | Cases | What it adds |
 | --- | --- | --- | --- |
 | T1 | apply and inspect | 2 | studio block, dry stems and send levels |
-| T2 | swap and extend | 3 | preset swap, off/undo, project JSON preset |
-| STRESS | play shared buses | 1 | audible shared sends across sections |
+| T2 | swap and extend | 9 | preset swap, off/undo, JSON, toggle memory, send sliders, added buses, bus colours, default sliders |
+| STRESS | play shared buses | 1 | audible shared sends across sequenced sections |
 
-Total: **6 cases**. Complexity increases strictly across the catalog; do not
-skip ahead: send geometry is easier to judge once the static block is solid.
+Total: **12 cases**. Complexity increases strictly across the catalog; do not
+skip ahead: send geometry is easier to judge once the default slider block is
+solid.
 
 ## 3. Prerequisites (one-time, explicit)
 
@@ -45,6 +48,7 @@ skip ahead: send geometry is easier to judge once the static block is solid.
 ```sh
 make mixer-wizard
 make mixer-wizard ARGS="--only MX001 --run"
+make mixer-wizard ARGS="--only MX009-bus-slider-colors --run"
 make mixer-wizard ARGS="--tier T2"
 make mixer-wizard ARGS="--resume"
 node scripts/mixer-wizard.mjs --list
@@ -60,7 +64,14 @@ In the controlled session:
 - `:StrdlMixer [preset|off|toggle] [static|sliders]` or `<leader>sP` applies,
   refreshes, toggles, swaps or removes one marker-delimited mixer block;
 - `<Tab>` completion lists built-in presets (`dry`, `studio`, `warm`), `off`
-  and `toggle`, then `static` or `sliders` for the bus-chain variant;
+  and `toggle`, then `static` or `sliders` for the bus-chain variant
+  (`sliders` is the default, ADR-0099);
+- `:StrdlMixerBus [effect]` adds a vetted effect bus wired to every track at
+  0.25 with dry compensation; no argument opens the fuzzy effect picker;
+  under `sliders`, its chain and send bars use that effect's dedicated
+  `StrdlSlider<Effect>` colour; distortion and modulation chains (`acid`,
+  `lofi`, `pulse`, `tape`) share the purple `Statement` link while dry-stem
+  `.gain(...)` bars use `StrdlSliderWarm` (ADR-0096/0097);
 - `:StrdlEval buffer`, `:StrdlHush` and `u` evaluate, stop and undo;
 - `:q` returns to the wizard so you can record a verdict.
 
@@ -86,7 +97,9 @@ carrying `version` (`strdl/mixer-wizard/1`), ISO-8601 `at`, `case_id`,
 - **Wrong bus or doubled dry** — inspect `build_block` and `dry` compensation
   in `lua/strdl/mixer.lua`; pinned bus ids are numeric.
 - **Invalid project preset** — check `M.validate_preset` and the 64 KiB / 16
-  preset caps; chains must resolve through `strdl.effects`.
-- **Scaffold rejected** — check `valid_mixer_block` in `lua/strdl/scaffold.lua`.
+  preset / 16 bus / 128 send caps; chains must resolve through `strdl.effects`.
+- **Scaffold rejected** — check `valid_mixer_block` in `lua/strdl/scaffold.lua`;
+  generator-created scaffolds already embed the `studio` mixer block and
+  `<section>Mix` arrange entries (`mixer = 'off'` opts out).
 - **Audio or eval error** — record the chain and bus count; `make real-mixer`
   checks the same shapes in headless Chromium.

@@ -1,14 +1,18 @@
 # Release notes and checklist — `strdl.nvim`
 
 **Status:** `v1.8.0` is the current published release (2026-12-26, `0844381`).
-`v1.9.0` is prepared on `main` (2026-12-29) for operator tag authorization;
-it carries the opt-in ADR-0082 context writer and ADR-0083 muted runtime
-endpoint, the `strudel-lsp-server@1.9.4` / `tree-sitter-strudel@3.0.2` pins
+`v1.9.0` was tagged on 2026-12-29 at `a9b8b96`; it carries the opt-in
+ADR-0082 context writer and ADR-0083 muted runtime endpoint, the
+`strudel-lsp-server@1.9.4` / `tree-sitter-strudel@3.0.2` pins
 (ADR-0084/0085), the Atlas-derived offline reference (ADR-0086), and the
 R-137/R-138/R-140/R-141/R-144/R-145 closures. R-139's residual-risk
 acceptance is signed in `strudel-mcp/docs/development/
-RUNTIME_A1_THREAT_MODEL.md`; release grouping and tag authorization
-remain operator-gated. `v1.7.0` was the
+RUNTIME_A1_THREAT_MODEL.md`; GitHub release publication remains
+operator-gated. Post-`v1.9.0` additive work (R-147, ADR-0088–0096,
+`:StrdlNew`, `:StrdlMixerBus`) landed on local `main` pending release
+grouping and branch-flow reconciliation; see
+[Next unreleased minor readiness](#next-unreleased-minor-readiness).
+`config_version = 1` and `strdl/1` are unchanged. `v1.7.0` was the
 preceding published release (2026-12-23, `5ea3d45`; required CI run
 `51343236625`). This is the sole authority for current release status and
 compatibility pins; earlier release records below are historical.
@@ -74,6 +78,28 @@ operator approval.
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
+
+## Next unreleased minor readiness
+
+The candidate on local `main` (16 commits past `v1.9.0` plus the audited
+working tree) groups R-147, R-142/R-143 follow-ups and ADR-0088–0096:
+anchored arrange HUD, formatted effect-chain preview, cursor-based effect
+target resolution, named and aligned virtual slider rows, opt-in global mixer
+presets with per-instrument sends and additive vetted effect buses
+(`:StrdlMixer`, `:StrdlMixerBus`), `:StrdlNew`, and per-effect theme-linked
+slider colours. `config_version = 1`, protocol `strdl/1`, the three
+`strudelLsp` settings keys, consent states and all pins below are unchanged.
+
+- Local deterministic gate, help tags, shell syntax, whitespace, advisory
+  performance (`make perf-advisory`, `make perf-latency`) and the opt-in real
+  bus-model probe (`make real-mixer`, 6/6 shapes with zero eval errors) are
+  recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+- Remaining operator gates before cutting a tag: walk MX009
+  (`make mixer-wizard ARGS="--only MX009-bus-slider-colors --run"`, the one
+  case added after the 9 recorded operator passes), get the required CI matrix
+  green on the final candidate commit, reconcile the local `main` / `dev`
+  branch flow and version grouping, then authorize the tag and GitHub release.
+  No tag, push or publication is automatic.
 
 ## `v1.8.0` release (published)
 
@@ -227,6 +253,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived. Full-window backgrounds for underscoreless draw methods and Hydra (ADR-0060/0068) use the same backend; ADR-0068 documents fidelity deviations |
 | `v1.7.0` additive surface | `lsp.completion.identifier_trigger = true`, `runtime.network.sample_maps = true`, `reference.sidebar.auto_open = true`, `:StrdlPreview [path]` | `config_version = 1` and `strdl/1` unchanged; curated LSP diagnostic severity, one-step bootstrap, sidebar auto-open and buffered full-window PNG frames; 18/18 operator full-window wizard verdicts in `tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl` |
 | `v1.8.0` additive surface | live `slider()` extmarks, `runtime.engine.feed_strudel`, `runtime.engine.soundfonts`, `runtime.network.websocket`, `visual.slider.mouse`, `visual.background`, `lsp.completion.widget_options`, `:StrdlEnableAudioCapture` | `config_version = 1`, `strdl/1` and pins unchanged; bounded websocket signals, Chromium launch policy, waterfall `_spectrum` parity, composite layer reuse and chord-mark fixes; 11/11 chord-audio and 30/30 extmarks operator walks passed |
+| Next unreleased minor additive surface | `effects.mixer` config, `:StrdlMixer`, `:StrdlMixerBus`, `:StrdlNew`, `StrdlSlider<Effect>` highlight groups, aligned virtual slider rows | `config_version = 1`, `strdl/1` and pins unchanged; vetted-bus model only, dry-only strips for unsent tracks, and 9/10 recorded `make mixer-wizard` operator passes (MX009 pending) |
 
 See [ADR-0024](adr/0024-v1-api-stability.md) for the stable, opt-in-stable, and
 experimental surface tiers.
@@ -692,9 +719,9 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] Operator walks attested 2026-12-25: `make chord-audio-parity` 11/11 and
       `make extmarks-wizard` 30/30; wizard result logs are operator-held and
       gitignored per `tests/unit/release_spec.lua`.
-- [ ] Required CI matrix green at the candidate `dev` commit (Linux and macOS,
-      Neovim 0.11/stable, Node 24; advisory skipped); a fresh run is needed
-      after landing the prepared release edits.
-- [ ] Merge `dev` into `main`, create annotated tag `v1.8.0`, push `main` and
-      the tag, and publish the GitHub release. Each Git-mutating step needs its
-      own explicit operator approval; `main` HEAD must equal the tag.
+- [x] Required CI matrix green at the `v1.8.0` release commit (run
+      `51935801830`; Linux and macOS, Neovim 0.11/stable, Node 24; advisory
+      skipped), as recorded in the `v1.8.0` release section above.
+- [x] Merged `dev` into `main`, created annotated tag `v1.8.0`, pushed `main`
+      and the tag, and published the GitHub release on 2026-12-26 with
+      explicit operator approval for each Git-mutating step.

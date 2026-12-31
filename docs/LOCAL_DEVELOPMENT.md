@@ -152,13 +152,16 @@ This starts Neovim with the normal user config and replaces the published
 `strdl.nvim` with this checkout. No config file, data file, or plugin-manager
 spec is changed; extra arguments are forwarded to Neovim.
 
-`scripts/nvim-dev.sh` uses `--cmd` to preload this checkout's Lua module before
-the user config loads and sets `vim.g.loaded_strdl` so the published
-`plugin/strdl.lua` cannot set up with defaults first. The user's own plugin
-manager still calls `setup()` with its configured options, but on the cached dev
-module. It also restores the checkout on `runtimepath` at `VimEnter`, because
-managers such as lazy.nvim reset `runtimepath` during their setup; that keeps
-`ftplugin`, `ftdetect`, and query lookups on the dev checkout too.
+`scripts/nvim-dev.sh` uses `--cmd` to preload this checkout's Lua modules into
+`package.preload` before the user config loads and sets `vim.g.loaded_strdl` so
+the published `plugin/strdl.lua` cannot set up with defaults first. Preloading
+beats plugin-manager Lua loaders that otherwise resolve `strdl.*` submodules
+from the installed copy while `mixer.lua` falls through to this checkout. The
+user's own plugin manager still calls `setup()` with its configured options, but
+on the cached dev module. It also restores the checkout on `runtimepath` at
+`VimEnter`, because managers such as lazy.nvim reset `runtimepath` during their
+setup; that keeps `ftplugin`, `ftdetect`, and query lookups on the dev checkout
+too.
 
 Unlike `make dev-session`, this mode keeps all user plugins, mappings, and
 options. It does not install or build anything and does not start the runtime.

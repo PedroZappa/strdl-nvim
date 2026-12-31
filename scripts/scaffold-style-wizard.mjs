@@ -204,7 +204,7 @@ export const CASES = Object.freeze([
     title: 'section-name highlight and build arc read clearly',
     lines: style_fixture('arc-build'),
     steps: [
-      'Run :StrdlEval buffer and watch the StrdlVisualArrange mark move across [4, intro] .. [4, outro]',
+      'Run :StrdlEval buffer and watch the StrdlVisualArrange mark move across [4, introMix] .. [4, outroMix]',
       'Confirm the active section name is unmistakable and the layer build sounds progressive',
       'Run :StrdlHush',
     ],
