@@ -5987,6 +5987,11 @@ minor candidate on `main`, with remediation and regression coverage:
   `tests/unit/effects_spec.lua`. `NO_COLOR=1 make verify` green after the
   change: 1353/1353 checks across 79/79 specs, 386 documented files, strict
   JS types, 80-column Markdown, whitespace and structured health clean.
-- Remaining operator gates: get required CI green on the final candidate
-  commit, then authorize the tag and GitHub release. A fresh human wizard
-  verdict for the new variant-switch flow is not yet recorded.
+- Required CI matrix green: run `52966324712` at `df85a52` (4/4 required jobs:
+  `ubuntu-latest` and `macos-latest` × `v0.11.0` and `stable`, node 24).
+  The first attempt cancelled the `macos-latest` / `stable` job with no steps
+  (runner cancellation); `gh run rerun 52966324712 --failed` completed 4/4
+  green. Advisory jobs remain skipped by default.
+- Remaining operator gate: authorize the annotated `v1.10.0` tag, its push,
+  and GitHub release publication. A fresh human wizard verdict for the new
+  variant-switch flow is not yet recorded.

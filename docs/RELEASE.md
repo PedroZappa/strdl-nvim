@@ -105,10 +105,12 @@ slider colours. `config_version = 1`, protocol `strdl/1`, the three
   0 fail, 0 skip and 1 note). The MX010 note was resolved before the release
   cut by R-148, which carries tuned mixer and bus slider values across
   `static` and `sliders` variant switches.
-- Remaining operator gates before cutting a tag: get the required CI matrix
-  green on the final candidate commit, then authorize the tag and GitHub
-  release. Version grouping is decided: a single `v1.10.0` minor supersedes
-  the unpublished `v1.9.0` tag. No tag, push or publication is automatic.
+- Required CI matrix green: run `52966324712` at `df85a52` (4/4 required jobs;
+  one macOS stable runner cancellation with no steps was resolved by rerun).
+- Remaining operator gate: authorize the annotated `v1.10.0` tag, its push,
+  and GitHub release publication. Version grouping is decided: a single
+  `v1.10.0` minor supersedes the unpublished `v1.9.0` tag. No tag, push or
+  publication is automatic.
 
 ## `v1.8.0` release (published)
 
@@ -755,7 +757,9 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       `tests/fixtures/mixer-wizard/results/2026-12-31T11-54-53-300Z.jsonl`
       to complete 12/12 `make mixer-wizard` passes (0 fail, 0 skip, 1 note
       resolved by R-148).
-- [ ] Required CI matrix green on the final candidate commit.
+- [x] Required CI matrix green: run `52966324712` at `df85a52` (4/4 required
+      jobs, after a macOS stable runner cancellation with no steps was resolved
+      by `gh run rerun --failed`).
 - [ ] Annotated tag `v1.10.0` created on `main`, pushed, and published as the
       GitHub release; each Git-mutating step requires explicit operator
       approval.
