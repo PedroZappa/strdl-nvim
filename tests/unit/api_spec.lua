@@ -667,7 +667,8 @@ test.run('new_buffer sets a window-local vault cwd for default saves', function(
     'vault_dir config validates')
 
   local bufnr = real_api.new_buffer()
-  test.eq(vim.fn.getcwd(), vault, 'window cwd follows configured vault over env')
+  test.eq(vim.fn.resolve(vim.fn.getcwd()), vim.fn.resolve(vault),
+    'window cwd follows configured vault over env')
   test.eq(vim.api.nvim_buf_get_name(bufnr), '', 'new buffer stays unnamed')
   test.eq(vim.bo[bufnr].filetype, 'strudel', 'new buffer has the strudel filetype')
 
@@ -681,11 +682,13 @@ test.run('new_buffer sets a window-local vault cwd for default saves', function(
   config.setup({})
   vim.env.STRUDEL_VAULT_PATH = env_dir
   local env_bufnr = real_api.new_buffer()
-  test.eq(vim.fn.getcwd(), env_dir, 'env vault is used when vault_dir is false')
+  test.eq(vim.fn.resolve(vim.fn.getcwd()), vim.fn.resolve(env_dir),
+    'env vault is used when vault_dir is false')
 
   vim.env.STRUDEL_VAULT_PATH = vim.fn.tempname() .. '-missing'
   local missing_bufnr = real_api.new_buffer()
-  test.eq(vim.fn.getcwd(), env_dir, 'missing vault leaves cwd unchanged')
+  test.eq(vim.fn.resolve(vim.fn.getcwd()), vim.fn.resolve(env_dir),
+    'missing vault leaves cwd unchanged')
   test.eq(vim.bo[missing_bufnr].filetype, 'strudel', 'buffer still opens when vault is missing')
 
   vim.cmd('lcd ' .. vim.fn.fnameescape(original_cwd))

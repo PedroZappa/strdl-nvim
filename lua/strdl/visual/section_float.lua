@@ -91,11 +91,15 @@ local function format_lines(info)
 end
 
 --- Build the `nvim_open_win` configuration for a computed placement.
+---
+--- `noautocmd` is only valid when creating a window on Neovim 0.11, so it is
+--- omitted when reconfiguring an existing HUD window.
 ---@param placement table Geometry from `M.placement`.
+---@param opening boolean|nil Whether the config is for `nvim_open_win`.
 ---@return table Window configuration for `nvim_open_win` / `nvim_win_set_config`.
 ---@private
-local function window_config(placement)
-  return {
+local function window_config(placement, opening)
+  local config = {
     relative = 'editor',
     row = placement.row,
     col = placement.col,
@@ -105,11 +109,12 @@ local function window_config(placement)
     style = 'minimal',
     focusable = false,
     mouse = false,
-    noautocmd = true,
     zindex = ZINDEX,
     title = ' arrange ',
     title_pos = 'left',
   }
+  if opening then config.noautocmd = true end
+  return config
 end
 
 --- Paint the section and progress lines inside the HUD buffer.
@@ -204,7 +209,13 @@ function M.update(bufnr, info)
       render_buffer(vim.api.nvim_win_get_buf(state.win), info, lines)
     end
     if not same_placement then
-      pcall(vim.api.nvim_win_set_config, state.win, window_config(placement))
+      local ok, err = pcall(vim.api.nvim_win_set_config, state.win,
+        window_config(placement))
+      if not ok then
+        vim.notify('strdl.nvim section HUD layout failed: ' .. tostring(err),
+          vim.log.levels.WARN)
+        return false
+      end
     end
     state.info = info
     state.width = width
@@ -219,7 +230,7 @@ function M.update(bufnr, info)
   vim.bo[hud].bufhidden = 'wipe'
   vim.bo[hud].modifiable = false
   render_buffer(hud, info, lines)
-  local win = vim.api.nvim_open_win(hud, false, window_config(placement))
+  local win = vim.api.nvim_open_win(hud, false, window_config(placement, true))
   if not win or win == 0 then
     vim.api.nvim_buf_delete(hud, { force = true })
     return false
@@ -244,8 +255,14 @@ function M.reposition()
     M.close()
     return false
   end
+  local ok, err = pcall(vim.api.nvim_win_set_config, state.win,
+    window_config(placement))
+  if not ok then
+    vim.notify('strdl.nvim section HUD layout failed: ' .. tostring(err),
+      vim.log.levels.WARN)
+    return false
+  end
   state.placement = placement
-  pcall(vim.api.nvim_win_set_config, state.win, window_config(placement))
   return true
 end
 

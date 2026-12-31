@@ -1043,7 +1043,7 @@ local function valid_mixer_block(lines, index)
   if not lines[index]:match('^// @strdl mixer: begin [%w_%-]+$') then
     return nil
   end
-  local suffixes = require('strdl.effects').suffixes()
+  local valid_suffix = require('strdl.effects').valid_suffix
   local max_lines = require('strdl.mixer').MAX_BLOCK_LINES
   local block = { lines[index] }
   local mixes = {}
@@ -1072,7 +1072,7 @@ local function valid_mixer_block(lines, index)
       if not valid then return nil end
     else
       local prefix = line:match('^s%("bus"%)%.n%(%d+%)')
-      if not prefix or suffixes[line:sub(#prefix + 1)] ~= true then
+      if not prefix or not valid_suffix(line:sub(#prefix + 1)) then
         return nil
       end
     end

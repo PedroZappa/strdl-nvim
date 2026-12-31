@@ -368,6 +368,98 @@ test.run('mixer toggle remembers preset, variant and live bus slider values', fu
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Switching between sliders and static variants carries tuned stem and bus
+--- slider values in the current buffer (R-148).
+test.run('mixer variant switches carry tuned slider values', function()
+  local sliders = require('strdl.slider')
+  sliders.setup({ enabled = true, mouse = false })
+  local bufnr = scratch(scaffold.generate({ mixer = 'off' }))
+  local _, err = mixer.apply(bufnr, 'warm', { variant = 'sliders' })
+  test.eq(err, nil, 'warm sliders applies')
+  local by_effect = {}
+  for _, descriptor in ipairs(sliders.refresh(bufnr)) do
+    by_effect[descriptor.effect] = by_effect[descriptor.effect] or {}
+    local list = by_effect[descriptor.effect]
+    list[#list + 1] = descriptor
+  end
+  local dry, send, bus_lpf, bus_gain =
+    by_effect.gain[1], by_effect.busgain[1],
+    by_effect.lpf[1], by_effect.gain[5]
+  test.eq(sliders.set_value(bufnr, dry.id, 0.45), true, 'dry slider tuned')
+  test.eq(sliders.set_value(bufnr, send.id, 0.15), true, 'send slider tuned')
+  test.eq(sliders.set_value(bufnr, bus_lpf.id, 1600), true, 'bus lpf tuned')
+  test.eq(sliders.set_value(bufnr, bus_gain.id, 0.5), true, 'bus gain tuned')
+
+  local _, static_err = mixer.apply(bufnr, 'warm', { variant = 'static' })
+  test.eq(static_err, nil, 'explicit static variant applies')
+  local static_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local static_text = table.concat(static_lines, '\n')
+  test.eq(static_text:find('slider(', 1, true), nil,
+    'static variant removes slider calls')
+  test.ok(vim.tbl_contains(static_lines, '  intro.gain(0.45)'),
+    'tuned dry stem value carries into static block')
+  test.ok(vim.tbl_contains(static_lines,
+    '  verse.bus(1).busgain(0.15).dry(0)'),
+    'tuned send value carries into static block')
+  test.ok(vim.tbl_contains(static_lines, 's("bus").n(1).lpf(1600).gain(0.5)'),
+    'tuned bus chain values carry into static block')
+  test.eq(scaffold.validate(static_lines), true, 'static buffer validates')
+
+  local _, sliders_err = mixer.apply(bufnr, 'warm', { variant = 'sliders' })
+  test.eq(sliders_err, nil, 'sliders variant reapplies')
+  local restored = {}
+  for _, descriptor in ipairs(sliders.refresh(bufnr)) do
+    restored[descriptor.effect] = restored[descriptor.effect] or {}
+    local list = restored[descriptor.effect]
+    list[#list + 1] = descriptor
+  end
+  local live = sliders.live_values(bufnr)
+  test.ok(math.abs(live[restored.gain[1].id] - 0.45) < 1e-9,
+    'tuned dry stem value returns with sliders')
+  test.ok(math.abs(live[restored.busgain[1].id] - 0.15) < 1e-9,
+    'tuned send value returns with sliders')
+  test.ok(math.abs(live[restored.lpf[1].id] - 1600) < 1e-9,
+    'tuned bus lpf returns with sliders')
+  test.ok(math.abs(live[restored.gain[5].id] - 0.5) < 1e-9,
+    'tuned bus gain returns with sliders')
+  test.eq(scaffold.validate(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)),
+    true, 'slider buffer validates after variant round trip')
+
+  local _, refresh_err = mixer.apply(bufnr, nil)
+  test.eq(refresh_err, nil, 'no-argument refresh succeeds')
+  local refreshed = sliders.live_values(bufnr)
+  local after = {}
+  for _, descriptor in ipairs(sliders.refresh(bufnr)) do
+    after[descriptor.effect] = after[descriptor.effect] or {}
+    local list = after[descriptor.effect]
+    list[#list + 1] = descriptor
+  end
+  test.ok(math.abs(refreshed[after.lpf[1].id] - 1600) < 1e-9,
+    'no-argument refresh keeps tuned bus values')
+
+  local _, static_again = mixer.apply(bufnr, 'warm', { variant = 'static' })
+  test.eq(static_again, nil, 'static variant applies again')
+  local _, off_err = mixer.apply(bufnr, 'off')
+  test.eq(off_err, nil, 'off removes the static mixer')
+  local back, toggle_err = mixer.toggle(bufnr)
+  test.eq(toggle_err, nil, 'toggle restores the static mixer')
+  test.eq(back.name, 'warm', 'toggle restores warm after static off')
+  local _, back_sliders = mixer.apply(bufnr, 'warm', { variant = 'sliders' })
+  test.eq(back_sliders, nil, 'sliders variant applies after static off/on')
+  local back_live = sliders.live_values(bufnr)
+  local back_by_effect = {}
+  for _, descriptor in ipairs(sliders.refresh(bufnr)) do
+    back_by_effect[descriptor.effect] = back_by_effect[descriptor.effect] or {}
+    local list = back_by_effect[descriptor.effect]
+    list[#list + 1] = descriptor
+  end
+  test.ok(math.abs(back_live[back_by_effect.lpf[1].id] - 1600) < 1e-9,
+    'tuned bus value survives off/on while static')
+  test.ok(math.abs(back_live[back_by_effect.gain[1].id] - 0.45) < 1e-9,
+    'tuned dry value survives off/on while static')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 --- Arrange entries route through the generated mix stacks so top-level stems
 --- do not play every instrument at once, and one undo restores the buffer.
 test.run('mixer arrange rewrite is sequenced and single-step undoable', function()

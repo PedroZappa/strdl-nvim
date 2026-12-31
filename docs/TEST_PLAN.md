@@ -5938,3 +5938,55 @@ minor candidate on `main`, with remediation and regression coverage:
 - Opt-in real checks: `NO_COLOR=1 make real-scaffold` (15/15 committed
   fixtures, including the new studio mixer, evaluated with zero `eval_error`)
   and `NO_COLOR=1 make real-mixer` (6/6 bus shapes and built-in presets).
+
+### `v1.10.0` candidate gate (2026-12-31)
+
+- Repaired one 81-column line in `docs/archive/ROADMAP-2026-12-30-r147.md`
+  that failed `md-width-check` on the prepared candidate.
+- Required CI run `52873819549` at `c6d2c43` had failed on three distinct
+  issues, all now fixed:
+  1. `md-width-check` on the 81-column archive line above.
+  2. `section HUD keeps the same inset with the sidebar open and closed`: on
+     Neovim 0.11 `nvim_win_set_config` rejects `noautocmd` for existing
+     windows; `lua/strdl/visual/section_float.lua` now passes that key only to
+     `nvim_open_win` and reports layout errors explicitly. New regression
+     case in `tests/visual/section_float_spec.lua` simulates 0.11's rejection
+     and fails before the fix.
+  3. `new_buffer sets a window-local vault cwd for default saves` on macOS:
+     `vim.fn.tempname()` returns `/var/folders/...` while `:lcd` resolves to
+     `/private/var/folders/...`; `tests/unit/api_spec.lua` now compares
+     `vim.fn.resolve()` of both paths.
+- `NO_COLOR=1 make verify` green at the prepared candidate: 1351/1351 checks
+  across 79/79 specs, 386 documented files, strict JS types, 80-column
+  Markdown, whitespace and structured health clean. `NO_COLOR=1 make
+  shell-check`, `make docs-tags && make clean`, `sh -n` on `tests/run.sh` and
+  `tests/integration/*.sh`, and `git diff --check` clean.
+- Operator decision: group all post-`v1.8.0` work into one `v1.10.0` minor;
+  the local `v1.9.0` tag at `a9b8b96` remains unpublished.
+- Wizard count correction: the 2026-12-30 audit section below describes a
+  10-case catalog with MX009 pending. ADR-0099 added `MX010-default-sliders`
+  and `MX011-default-json-sliders`, so the catalog now has 12 cases
+  (`tests/helper/mixer-wizard.test.mjs` asserts 12).
+- The operator completed the last three walker cases on 2026-12-31 in
+  `tests/fixtures/mixer-wizard/results/2026-12-31T11-54-53-300Z.jsonl`:
+  MX009-bus-slider-colors, MX010-default-sliders and
+  MX011-default-json-sliders all recorded `pass` (3 pass, 0 fail, 0 skip,
+  1 note), completing 12/12 human verdicts with no environment skips or
+  failures.
+- R-148 (Done 2026-12-31, included in the `v1.10.0` candidate): resolved the
+  MX010 note by carrying tuned mixer and bus slider values across `static`
+  and `sliders` variant switches. `lua/strdl/mixer.lua` captures live values
+  by stable slider position before block replacement and applies them in
+  both variants, retaining them in buffer memory across `off`/`toggle` and
+  no-argument refresh; `lua/strdl/effects.lua` (`valid_suffix`, `effect_of`)
+  and `lua/strdl/scaffold.lua` accept bounded numeric tunes of vetted chains
+  while rejecting changed methods, bounds, step or fixed arguments.
+  Regression specs: `mixer variant switches carry tuned slider values` in
+  `tests/unit/mixer_spec.lua` (red before the fix) and `effect suffix
+  validation accepts bounded tunes and rejects drift` in
+  `tests/unit/effects_spec.lua`. `NO_COLOR=1 make verify` green after the
+  change: 1353/1353 checks across 79/79 specs, 386 documented files, strict
+  JS types, 80-column Markdown, whitespace and structured health clean.
+- Remaining operator gates: get required CI green on the final candidate
+  commit, then authorize the tag and GitHub release. A fresh human wizard
+  verdict for the new variant-switch flow is not yet recorded.

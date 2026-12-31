@@ -15,12 +15,13 @@ mixer preset declaring named effect buses and independent per-instrument send
 levels, using the pinned Strudel `bus`, `busgain`, `dry` and `s("bus")`
 controls (ADR-0094, ADR-0095). `toggle` and `off` remember the active preset,
 variant and live bus slider values; no preset name refreshes an active block
-or restores that memory. Arrange entries route through generated mix stacks,
-and each send stem and bus chain carries an effect-name virtual-text label.
-This walk
-covers generated bus code, dry compensation, preset swap, off/undo, bounded
-project JSON presets, default sliders with explicit `static` opt-out and shared
-bus playback.
+or restores that memory. Tuned stem and bus slider values also carry when
+switching directly between `static` and `sliders` in the current buffer
+(R-148); static chain gains stay within the vetted slider bounds. Arrange
+entries route through generated mix stacks, and each send stem and bus chain
+carries an effect-name virtual-text label. This walk covers generated bus
+code, dry compensation, preset swap, off/undo, bounded project JSON presets,
+default sliders with explicit `static` opt-out and shared bus playback.
 
 ## 2. Tiers
 
@@ -49,6 +50,8 @@ solid.
 make mixer-wizard
 make mixer-wizard ARGS="--only MX001 --run"
 make mixer-wizard ARGS="--only MX009-bus-slider-colors --run"
+make mixer-wizard ARGS="--only MX010-default-sliders --run"
+make mixer-wizard ARGS="--only MX011-default-json-sliders --run"
 make mixer-wizard ARGS="--tier T2"
 make mixer-wizard ARGS="--resume"
 node scripts/mixer-wizard.mjs --list

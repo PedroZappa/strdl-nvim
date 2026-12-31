@@ -136,4 +136,48 @@ test.run('section HUD updates in place and closes when inactive', function()
   pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
 end)
 
+--- Reconfiguration must avoid Neovim 0.11's open-only `noautocmd` key.
+test.run('section HUD reposition works under Neovim 0.11 config rules', function()
+  local original_buf = vim.api.nvim_get_current_buf()
+  local original_win = vim.api.nvim_get_current_win()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'arrange([4, intro])' })
+  vim.api.nvim_set_current_buf(bufnr)
+  test.ok(float.update(bufnr, { name = 'intro', cycles = 4,
+    cycle_in_section = 1, index = 1, total = 4 }), 'HUD opens')
+  local hud_win = float.status().win
+  local closed_col = vim.api.nvim_win_get_config(hud_win).col
+
+  local original_set_config = vim.api.nvim_win_set_config
+  local rejected = 0
+  vim.api.nvim_win_set_config = function(win, config)
+    if config.noautocmd then
+      rejected = rejected + 1
+      error("'noautocmd' cannot be used with existing windows", 2)
+    end
+    return original_set_config(win, config)
+  end
+  local ok, err = pcall(function()
+    vim.cmd('noautocmd botright vsplit')
+    local sidebar_win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_width(sidebar_win, 30)
+    test.eq(float.reposition(), true, 'HUD survives the sidebar split')
+    test.ok(vim.api.nvim_win_get_config(hud_win).col < closed_col,
+      'HUD moves left with 0.11 config rules')
+    pcall(vim.api.nvim_win_close, sidebar_win, true)
+    test.eq(float.reposition(), true, 'HUD survives the sidebar close')
+    test.eq(vim.api.nvim_win_get_config(hud_win).col, closed_col,
+      'HUD returns to its pre-sidebar position')
+  end)
+  vim.api.nvim_win_set_config = original_set_config
+  test.eq(ok, true, 'reposition block completes')
+  test.eq(err, nil, 'no restricted config key is used')
+  test.eq(rejected, 0, 'reconfiguration omits open-only noautocmd')
+
+  float.shutdown()
+  pcall(vim.api.nvim_set_current_win, original_win)
+  pcall(vim.api.nvim_set_current_buf, original_buf)
+  pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
+end)
+
 test.finish()

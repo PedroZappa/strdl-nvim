@@ -49,13 +49,13 @@ short-lived branches based on `dev`. `dev` always passes `NO_COLOR=1 make
 verify`; it is never tagged and is never pushed to `main` except at a release.
 `main` is release-only: its HEAD always equals the latest published tag.
 
-**Current-state note (2026-12-29):** Release preparation `e53566f` (LSP/parser
-pins) and probe fix `302e5ea` landed on `main` after `v1.8.0`, so `main` and
-`dev` diverged 2/2. Both `main` commits were merged back into `dev` at
-`bcabe5c` together with the R-138/R-140 closures, and `main` was then
-fast-forwarded to that merge commit. Both branches now point at the same
-unreleased integration commit; `main` returns to matching the latest published
-tag when the next release is cut from this line.
+**Current-state note (2026-12-31):** `main` carries the unreleased candidate
+17 commits past the local `v1.9.0` tag at `a9b8b96`; `dev` is 21 commits
+behind `main` with no commits unique to `dev`, so it is already contained in
+`main`. By operator decision on 2026-12-31, the `v1.9.0` tag stays
+unpublished and all post-`v1.8.0` work is grouped into one `v1.10.0` minor
+release cut from `main`. `main` returns to matching the latest published tag
+when that release is cut.
 
 To cut a release:
 
@@ -103,7 +103,8 @@ a later version if its walk or decision is not recorded in time.
 | `v1.6.0` | minor | syntax fixes, colorscheme UI, catalog menus and pin refresh | post-v1.5.1 work | Published 2026-12-22 at `bdbfc2b`: ADR-0066 runtime 1.4.0/1.3.0 pins, ADR-0067 LSP 1.7.0/parser 2.2.1, theme-linked highlights, `make wizard` / `make real-check`; required CI 51065263788 green |
 | `v1.7.0` | minor | completion-on-typing, curated diagnostics, offline sample maps, local preview, sidebar auto-open, one-step bootstrap, full-window draw backgrounds and security hardening | R-116–R-125, R-127–R-129, R-133, ADR-0068, ADR-0069 | Published 2026-12-23 at `5ea3d45`: 1063/1063 local gate, opt-in real checks PASS, operator `make full-window-wizard` 18/18; required CI 51343236625 green (macOS cancellations resolved by reruns, advisory skipped) |
 | `v1.8.0` | minor | upstream REPL parity, widget fidelity, slider refinements and security policy | R-126, R-130–R-132, R-134–R-136 Done | All `v1.8.0` roadmap items closed 2026-12-24 via ADR-0071–0077 (plus ADR-0070, 0078–0080); ADR-0081 raises the LSP pin to `1.8.0`; published 2026-12-26 at `0844381`: 1164/1164 local gate, required CI 51935801830, chord-audio 11/11 and extmarks 30/30 operator walks, pre-release audit and silent-error remediation, and LSP `1.8.0` pin (ADR-0081) |
-| `v1.9.0` | minor | muted runtime, live context and pinned-backend refresh | R-139 (operator gate), ADR-0082–0086; R-137/R-138/R-140/R-141/R-144/R-145 closed | Prepared on `main` at 2026-12-29; residual-risk acceptance signed in `strudel-mcp`; release grouping and tag authorization pending |
+| `v1.9.0` | minor | muted runtime, live context and pinned-backend refresh | R-139 (operator gate), ADR-0082–0086; R-137/R-138/R-140/R-141/R-144/R-145 closed | Superseded 2026-12-31 by `v1.10.0`; local tag at `a9b8b96` is unpublished |
+| `v1.10.0` | minor | `v1.9.0` grouping plus global mixer, live slider defaults, scaffold studio mixer and effect refinements | R-147, R-148, ADR-0088–0100; `:StrdlNew`, `:StrdlMixer`, `:StrdlMixerBus` | Prepared on `main` at 2026-12-31; 12/12 `make mixer-wizard` operator passes recorded and R-148 implemented; remaining gates: required CI on final candidate commit, tag and release authorization |
 | deferred | — | animation parity | R-91 | Closed by operator decision 2026-12-22 (`_animate` is plugin-only; see `archive/ROADMAP-2026-12-22.md`) |
 
 R-107's contract is owned by
@@ -139,6 +140,15 @@ before implementation; until then they are blocked, not merely proposed, and
 no release containing them is cut. R-95's decision was recorded in ADR-0057,
 ADR-0058 and ADR-0059 on 2026-12-18, but R-108's proof of concept and
 performance baseline still gate implementation.
+
+### Deviation recorded 2026-12-31
+
+The `v1.9.0` candidate was tagged locally at `a9b8b96` on 2026-12-29 but never
+published as a GitHub release, and 17 further commits landed on `main` before
+its gate was complete. Rather than publish a stale tag and immediately cut a
+second release, the operator chose one `v1.10.0` minor containing both sets of
+work. The local `v1.9.0` tag is left unpublished and is not rewritten; no
+completed historical release record is changed.
 
 ### Reconciliation of R-102 (decided 2026-12-18)
 

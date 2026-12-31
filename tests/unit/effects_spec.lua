@@ -109,6 +109,37 @@ test.run('effect library is bounded and slider variants are safe', function()
   end
 end)
 
+--- Tuned static and slider suffixes stay inside the vetted method and bounds
+--- contract while drift, injection and fixed-argument edits are refused (R-148).
+test.run('effect suffix validation accepts bounded tunes and rejects drift', function()
+  local tuned_static = '.lpf(1600).gain(0.5)'
+  local tuned_sliders = '.lpf(slider(1600, 200, 4000, 50))'
+    .. '.gain(slider(0.5, 0.2, 1, 0.05))'
+  test.eq(effects.valid_suffix(tuned_static), true,
+    'bounded static tune validates')
+  test.eq(effects.valid_suffix(tuned_sliders), true,
+    'bounded slider tune validates')
+  local name, variant, base = effects.effect_of('sound("sine")' .. tuned_static)
+  test.eq(name, 'warm', 'tuned static suffix resolves to warm')
+  test.eq(variant, 'static', 'tuned static suffix reports static variant')
+  test.eq(base, 'sound("sine")', 'tuned static base expression is recovered')
+  local slider_name, slider_variant =
+    effects.effect_of('sound("sine")' .. tuned_sliders)
+  test.eq(slider_name, 'warm', 'tuned slider suffix resolves to warm')
+  test.eq(slider_variant, 'sliders', 'tuned slider suffix reports sliders variant')
+  test.eq(effects.valid_suffix('.lpf(9999).gain(0.5)'), false,
+    'out-of-bounds static value is refused')
+  test.eq(effects.valid_suffix('.lpf(slider(1600, 0, 9000, 50))'
+    .. '.gain(slider(0.5, 0.2, 1, 0.05))'), false,
+    'altered slider bounds are refused')
+  test.eq(effects.valid_suffix('.lpf(1600).delay(0.5)'), false,
+    'changed method sequence is refused')
+  test.eq(effects.valid_suffix('.lpf(1600).gain(0.5).eval("print(1)")'), false,
+    'injected call is refused')
+  test.eq(effects.valid_suffix('.decay(0.15).sustain(1).lpf(2500)'), false,
+    'modified fixed argument is refused')
+end)
+
 --- Applying, toggling and swapping chains works without evaluation.
 test.run('effect apply toggles and swaps in one undo step without evaluating', function()
   local bufnr = scratch({ 'n("<0 2 4 6>").sound("sine")' })

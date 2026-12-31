@@ -185,6 +185,65 @@ function M.suffixes()
   return out
 end
 
+--- Check whether a suffix is a bounded tune of one vetted chain.
+---
+--- The method sequence and fixed arguments must match the catalogue exactly;
+--- slider-controlled values may vary within their vetted bounds only, with
+--- bounds and step unchanged. No arbitrary code or method is accepted.
+---@param suffix string Candidate suffix starting with '.'.
+---@param entry table Catalogue entry with `chain` and optional `slider_chain`.
+---@return string|nil `'static'`, `'sliders'`, or nil when unvetted.
+---@private
+local function tuned_match(suffix, entry)
+  if type(entry.slider_chain) ~= 'string' then return nil end
+  local target = M.calls(suffix)
+  local static = M.calls(entry.chain)
+  local slider_base = M.calls(entry.slider_chain)
+  if #target ~= #static or #target ~= #slider_base then return nil end
+  local variant = nil
+  for index, call in ipairs(target) do
+    if call.method ~= static[index].method then return nil end
+    local expected = slider_base[index].slider
+    if expected then
+      local slider = call.slider
+      if slider then
+        if variant == 'static' then return nil end
+        if slider.min ~= expected.min or slider.max ~= expected.max
+          or slider.step ~= expected.step or slider.value ~= slider.value
+          or slider.value < expected.min - 1e-9
+          or slider.value > expected.max + 1e-9 then
+          return nil
+        end
+        variant = 'sliders'
+      else
+        if variant == 'sliders' then return nil end
+        local number = tonumber((call.args:gsub('%s+', '')))
+        if not number or number ~= number
+          or number < expected.min - 1e-9
+          or number > expected.max + 1e-9 then
+          return nil
+        end
+        variant = 'static'
+      end
+    elseif call.args ~= static[index].args then
+      return nil
+    end
+  end
+  return variant
+end
+
+--- Report whether a suffix is a vetted chain or a bounded tune.
+---@param suffix string|nil Candidate chain suffix.
+---@return boolean True when the suffix may be used in a generated mixer block.
+function M.valid_suffix(suffix)
+  if type(suffix) ~= 'string' then return false end
+  if M.suffixes()[suffix] == true then return true end
+  for _, name in ipairs(M.names()) do
+    if tuned_match(suffix, LIBRARY[name]) then return true end
+  end
+  return false
+end
+
 --- Identify a registered effect suffix at the end of an expression.
 ---@param expression string Expression after the binding's `=`.
 ---@return string|nil name Matched chain name, or nil.
@@ -197,6 +256,19 @@ function M.effect_of(expression)
       local suffix = variant == 'sliders' and entry.slider_chain or entry.chain
       if type(suffix) == 'string' and expression:sub(-#suffix) == suffix then
         return name, variant, expression:sub(1, #expression - #suffix)
+      end
+    end
+  end
+  if type(expression) == 'string' then
+    for pos = 1, #expression do
+      if expression:sub(pos, pos) == '.' then
+        local candidate = expression:sub(pos)
+        for _, name in ipairs(M.names()) do
+          local variant = tuned_match(candidate, LIBRARY[name])
+          if variant then
+            return name, variant, expression:sub(1, pos - 1)
+          end
+        end
       end
     end
   end

@@ -1,67 +1,17 @@
 # Changelog
 
-All notable changes to `strdl.nvim` are recorded here. `v1.8.0` was published
-on 2026-12-26 (`0844381`); post-release work is on `main`.
+All notable changes to `strdl.nvim` are recorded here. `v1.8.0` was the last
+published release (2026-12-26, `0844381`); `v1.10.0` is prepared on `main`.
 
 ## [Unreleased]
 
-### Added
+No entries; all current work is grouped under the prepared `v1.10.0` candidate.
 
-- `:StrdlNew` / `strdl.new_buffer()` opens a fresh unnamed, listed buffer with
-  `filetype=strudel` and sets a window-local `:lcd` to the Strudel Vault so
-  `:w <name>.strdl` saves there by default. The path comes from
-  `workspace.vault_dir`, `STRUDEL_VAULT_PATH`, or
-  `~/C0D3/STRUDEL/strudel.vault`; `:StrdlScaffold`, `:StrdlScaffoldWizard` and
-  `:StrdlMixer` work before choosing a file name.
-- R-147 / ADR-0094/0095: opt-in global mixer presets over pinned numeric
-  Strudel buses, with `:StrdlMixer [preset|off|toggle] [static|sliders]`,
-  `<leader>sP`, `:StrdlMixerBus [effect]` (fuzzy picker or explicit vetted
-  effect chain), bounded `.strdl/mixer.json` extension presets, live send/dry
-  sliders, effect-name virtual text on send stems, toggle memory and a 10-case
-  opt-in 12-case `make mixer-wizard`.
-- ADR-0096: theme-linked `StrdlSlider<Effect>` highlight groups give each
-  vetted mixer bus chain and its send-stem sliders a distinct colour, with
-  dry stems and non-mixer sliders keeping the default `StrdlSlider`.
-- ADR-0088–0093: anchored arrange section HUD, formatted effect-chain preview,
-  named shared-line slider bars, dot-aligned slider drag, commented effect tag
-  highlighting and cursor-based effect target resolution.
-
-### Fixed
-
-- ADR-0100: the editor and hidden-page slider caps rose from 32 to 128, so
-  sixteen-bus default-slider mixers keep every send and bus chain slider live
-  (regression coverage above 32 sliders).
-- `make dev-nvim` now preloads every `strdl.*` module from the checkout into
-  `package.preload`, so plugin-manager Lua loaders cannot mix an installed
-  older `strdl.slider` with the checkout's mixer (`:StrdlMixer ... sliders`).
-
-### Changed
-
-- ADR-0099: `:StrdlMixer`, `strdl.mixer()`, `strdl.apply_effect()` and
-  generated `:StrdlScaffold` templates now render live `slider(...)` controls
-  by default; pass `static` explicitly for fixed numeric values.
-- ADR-0098: the global mixer bus cap is now 16 (up from 4), with send and
-  block/template bounds widened to 128 sends, 192 lines and 32 KiB so
-  sixteen-bus presets and added buses validate cleanly.
-- Long slider lines now place unnamed bars on one aligned virtual row below
-  their definition, aligned to each parent effect method name, with mouse hit
-  testing restricted to the rendered virtual row via `v:virtnum`.
-- Mixer `s("bus").n(...)` chain lines append their effect name after the last
-  slider widget, on the EOL row when it fits and otherwise at the end of the
-  extra virtual row.
-- Generated mixer tracks declare `const <name>Mix = stack(...)` strips wired
-  into `arrange` so only the arranged section plays; unsent instruments get
-  dry-only strips.
-- `:StrdlScaffold` / `:StrdlScaffoldWizard` now embed the built-in `studio`
-  mixer (shared `dub` delay and `space` hall buses with dry-compensated
-  `<section>Mix` strips for the four section tracks) and route `arrange`
-  through those strips. `mixer = 'off'` opts out of generation;
-  `:StrdlMixer off` restores bare arrange section names.
-
-## [1.9.0] - 2026-12-29
+## [1.10.0] - 2026-12-31
 
 Candidate prepared on `main`; annotated tag and publication pending operator
-authorization.
+authorization. The local `v1.9.0` tag at `a9b8b96` is unpublished and is
+superseded by this single minor release by operator decision on 2026-12-31.
 
 ### Changed
 
@@ -222,6 +172,71 @@ authorization.
   sibling-checkout default binary path; the C003 step now expects
   `resource=strudel://session/buffer` instead of the nonexistent
   `source=editor-context`.
+
+### Added
+
+- `:StrdlNew` / `strdl.new_buffer()` opens a fresh unnamed, listed buffer with
+  `filetype=strudel` and sets a window-local `:lcd` to the Strudel Vault so
+  `:w <name>.strdl` saves there by default. The path comes from
+  `workspace.vault_dir`, `STRUDEL_VAULT_PATH`, or
+  `~/C0D3/STRUDEL/strudel.vault`; `:StrdlScaffold`, `:StrdlScaffoldWizard` and
+  `:StrdlMixer` work before choosing a file name.
+- R-147 / ADR-0094/0095: opt-in global mixer presets over pinned numeric
+  Strudel buses, with `:StrdlMixer [preset|off|toggle] [static|sliders]`,
+  `<leader>sP`, `:StrdlMixerBus [effect]` (fuzzy picker or explicit vetted
+  effect chain), bounded `.strdl/mixer.json` extension presets, live send/dry
+  sliders, effect-name virtual text on send stems, toggle memory and a 10-case
+  opt-in `make mixer-wizard`.
+- ADR-0096: theme-linked `StrdlSlider<Effect>` highlight groups give each
+  vetted mixer bus chain and its send-stem sliders a distinct colour, with
+  dry stems and non-mixer sliders keeping the default `StrdlSlider`.
+- ADR-0088–0093: anchored arrange section HUD, formatted effect-chain preview,
+  named shared-line slider bars, dot-aligned slider drag, commented effect tag
+  highlighting and cursor-based effect target resolution.
+
+### Fixed
+
+- ADR-0100: the editor and hidden-page slider caps rose from 32 to 128, so
+  sixteen-bus default-slider mixers keep every send and bus chain slider live
+  (regression coverage above 32 sliders).
+- `make dev-nvim` now preloads every `strdl.*` module from the checkout into
+  `package.preload`, so plugin-manager Lua loaders cannot mix an installed
+  older `strdl.slider` with the checkout's mixer (`:StrdlMixer ... sliders`).
+- Neovim 0.11 compatibility: the section HUD no longer passes the open-only
+  `noautocmd` key to `nvim_win_set_config`, which rejected it and left the HUD
+  anchored to the pre-sidebar edge; layout failures now emit a warning instead
+  of being swallowed.
+- macOS test portability: the vault cwd spec compares resolved paths so a
+  symlinked `/var/folders` temp directory matches `:lcd`'s real path.
+
+### Changed
+
+- ADR-0099: `:StrdlMixer`, `strdl.mixer()`, `strdl.apply_effect()` and
+  generated `:StrdlScaffold` templates now render live `slider(...)` controls
+  by default; pass `static` explicitly for fixed numeric values.
+- R-148: tuned mixer stem and bus slider values now carry across direct
+  `static`/`sliders` variant switches in the current buffer, as well as
+  `off`/`toggle` and no-argument refresh. Static gains stay within the vetted
+  slider bounds (`strdl.effects.valid_suffix` accepts only bounded numeric
+  tunes of catalogue chains). The 12-case `make mixer-wizard` catalog now has
+  12/12 recorded human passes (2026-12-31).
+- ADR-0098: the global mixer bus cap is now 16 (up from 4), with send and
+  block/template bounds widened to 128 sends, 192 lines and 32 KiB so
+  sixteen-bus presets and added buses validate cleanly.
+- Long slider lines now place unnamed bars on one aligned virtual row below
+  their definition, aligned to each parent effect method name, with mouse hit
+  testing restricted to the rendered virtual row via `v:virtnum`.
+- Mixer `s("bus").n(...)` chain lines append their effect name after the last
+  slider widget, on the EOL row when it fits and otherwise at the end of the
+  extra virtual row.
+- Generated mixer tracks declare `const <name>Mix = stack(...)` strips wired
+  into `arrange` so only the arranged section plays; unsent instruments get
+  dry-only strips.
+- `:StrdlScaffold` / `:StrdlScaffoldWizard` now embed the built-in `studio`
+  mixer (shared `dub` delay and `space` hall buses with dry-compensated
+  `<section>Mix` strips for the four section tracks) and route `arrange`
+  through those strips. `mixer = 'off'` opts out of generation;
+  `:StrdlMixer off` restores bare arrange section names.
 
 ## [1.8.0] - 2026-12-26
 

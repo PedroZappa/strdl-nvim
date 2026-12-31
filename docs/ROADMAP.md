@@ -110,6 +110,9 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 ## Completed records
 
+- R-148 — Carry slider values across mixer variant switches (Done 2026-12-31):
+  [`ROADMAP-2026-12-31-r148.md`](archive/ROADMAP-2026-12-31-r148.md).
+
 - R-147 — Global mixer preset with per-instrument sends (Done 2026-12-30):
   [`ROADMAP-2026-12-30-r147.md`](archive/ROADMAP-2026-12-30-r147.md).
 

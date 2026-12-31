@@ -1210,7 +1210,10 @@ command index see docs/COMMANDS.md.
                                    opt-in global mixer over shared buses.
                                    `toggle` and `off` remember the preset,
                                    variant and live bus slider values; no name
-                                   refreshes or restores that setting.
+                                   refreshes or restores that setting. Tuned
+                                   stem and bus slider values also carry when
+                                   switching between static and sliders in
+                                   the current buffer (R-148).
                                    variant is static or sliders; sliders is
                                    the default (ADR-0095, ADR-0099).
                                    <leader>sP applies, refreshes or restores.
