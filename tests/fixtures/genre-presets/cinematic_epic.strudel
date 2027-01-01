@@ -1,0 +1,104 @@
+// @strdl title: C major sketch
+// @strdl tags: scaffold, c-major, 120bpm
+// @strdl description: Four-section live-coding starting point.
+const SCALE = "c:major"
+const BPM = 120
+const BEATS = 4
+setcpm(BPM/BEATS)
+
+// --- motifs (mini-notation only) ---
+const introNotes = "<0 2 4 6>"
+const verseNotes = "<0 2 4 2>*2"
+const chorusNotes = "<4 6 7 9>"
+const outroNotes = "<4 2 1 0>"
+
+// --- voices (instrument + mix) ---
+const introVoice = "gm_cello"
+const verseVoice = "gm_string_ensemble_1"
+const chorusVoice = "gm_brass_section"
+const outroVoice = "gm_piano"
+
+// --- optional layers ---
+
+// drums
+const drumsNotes = "<bd ~ sd ~>"
+const drums = s(drumsNotes)
+
+// bass
+const bassNotes = "<0 0 4 2>"
+const bass = n(bassNotes).scale(SCALE).transpose(-12).sound("gm_acoustic_bass").gain(0.8)
+
+// synth
+const synthNotes = "<0 4 7>"
+const synth = n(synthNotes).scale(SCALE).sound("sawtooth").gain(0.25).slow(2)
+
+// counter
+const counterNotes = "<7 6 4 2>"
+const counterVoice = "gm_cello"
+const counter = n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2)
+
+// chords
+const chordsNotes = "<C Am F G>"
+const chordsVoice = "gm_string_ensemble_1"
+const chords = chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2).slow(2)
+
+// --- sections ---
+const intro = stack(
+  n(introNotes).scale(SCALE).sound(introVoice), // lead
+  drums, // drums
+  bass, // bass
+  synth, // synth
+  counter, // counter
+  chords // chords
+)
+const verse = stack(
+  n(verseNotes).scale(SCALE).sound(verseVoice), // lead
+  drums, // drums
+  bass, // bass
+  synth, // synth
+  counter, // counter
+  chords // chords
+)
+const chorus = stack(
+  n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), // lead
+  drums, // drums
+  bass, // bass
+  synth, // synth
+  counter, // counter
+  chords // chords
+)
+const outro = stack(
+  n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), // lead
+  drums, // drums
+  bass, // bass
+  synth, // synth
+  counter, // counter
+  chords // chords
+)
+
+// @strdl mixer: begin studio
+const introMix = stack(
+  intro.gain(slider(0.65, 0, 1, 0.05)),
+  intro.bus(1).busgain(slider(0.35, 0, 1, 0.05)).dry(0)
+)
+const verseMix = stack(
+  verse.gain(slider(0.6, 0, 1, 0.05)),
+  verse.bus(1).busgain(slider(0.4, 0, 1, 0.05)).dry(0)
+)
+const chorusMix = stack(
+  chorus.gain(slider(0.45, 0, 1, 0.05)),
+  chorus.bus(1).busgain(slider(0.55, 0, 1, 0.05)).dry(0)
+)
+const outroMix = stack(
+  outro.gain(slider(0.65, 0, 1, 0.05)),
+  outro.bus(1).busgain(slider(0.35, 0, 1, 0.05)).dry(0)
+)
+s("bus").n(1).delay(slider(0.5, 0.1, 1, 0.05)).delayfeedback(slider(0.4, 0, 0.8, 0.05)).room(slider(0.5, 0, 1, 0.05)).roomsize(4)
+// @strdl mixer: end
+
+arrange(
+  [4, introMix],
+  [8, verseMix],
+  [8, chorusMix],
+  [4, outroMix]
+)

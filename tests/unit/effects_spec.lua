@@ -138,6 +138,19 @@ test.run('effect suffix validation accepts bounded tunes and rejects drift', fun
     'injected call is refused')
   test.eq(effects.valid_suffix('.decay(0.15).sustain(1).lpf(2500)'), false,
     'modified fixed argument is refused')
+  test.eq(effects.reject_reason(tuned_static), nil,
+    'valid static tune has no rejection reason')
+  test.eq(effects.reject_reason(tuned_sliders), nil,
+    'valid slider tune has no rejection reason')
+  test.ok(effects.reject_reason('.lpf(9999).gain(0.5)'):find('outside', 1, true),
+    'out-of-bounds tune reports the vetted range')
+  test.ok(effects.reject_reason('.lpf(1600).delay(0.5)'):find('expects', 1, true),
+    'method drift reports the expected method')
+  test.ok(effects.reject_reason('.decay(0.15).sustain(1).lpf(2500)')
+    :find('fixed argument', 1, true),
+    'fixed argument edit reports why it was refused')
+  test.ok(effects.reject_reason('.lpf(1600).gain(0.5).eval("print(1)")')
+    ~= nil, 'injected call has a rejection reason')
 end)
 
 --- Applying, toggling and swapping chains works without evaluation.
@@ -257,16 +270,18 @@ test.run('effect applies to arbitrary Strudel pattern lines and previews safely'
   test.ok(vim.tbl_contains(preview, '  .room(slider(0.8, 0, 1, 0.05))'),
     'preview formats one chained call per line')
   local slider_rows = table.concat(preview, '\n')
-  test.ok(slider_rows:find('roomsize', 1, true) ~= nil
-    and slider_rows:find('1..10', 1, true) ~= nil,
+  test.ok(slider_rows:find('0..1', 1, true) ~= nil
+    and slider_rows:find('0.05', 1, true) ~= nil,
     'preview lists slider bounds and steps for parsing')
+  test.ok(vim.tbl_contains(preview, '  .roomsize(4)'),
+    'reverb size stays fixed to avoid impulse-response regeneration')
   test.eq(vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1],
     '$: n("<0 2 4>").scale("c:major").s("triangle")',
     'preview does not mutate the buffer')
   local result, err = apply.apply(bufnr, 'space', true, row)
   test.eq(err, nil, 'arbitrary pattern line accepts an effect')
-  test.ok(result.line:find('roomsize(slider(', 1, true) ~= nil,
-    'effect was appended to the arbitrary pattern')
+  test.ok(result.line:find('roomsize(4)', 1, true) ~= nil,
+    'effect was appended with a fixed reverb size')
   local _, comment_err = apply.apply(bufnr, 'space', true, 0)
   test.eq(comment_err and comment_err.code, 'no_instrument',
     'comment-only lines are refused')

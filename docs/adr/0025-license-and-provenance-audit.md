@@ -59,6 +59,15 @@ source is copied into Lua.
 repository; hover/completion continue to come from the LSP. The earlier
 "no license declaration" blocker is therefore resolved without vendoring.
 
+`lua/strdl/data/sound-voices.json` is version 1: a name-only derivative of the
+pinned `strudel-lsp-server@1.9.4` snapshot `strudel-samples-2026-12-25`
+(1,059 handles, 7 map sources). It records the upstream packages, source
+repository/commit/path/digest and each source's `licenseNote` verbatim,
+including the note that most sample-map repositories declare no repository
+license and carry mixed per-sample licenses. No map JSON, waveform data or
+audio is vendored. The opt-in `node scripts/build-sound-voices.mjs` regenerates
+it only on an LSP pin change with rechecked upstream license notes (ADR-0103).
+
 ## Consequences
 
 - The release artifact checklist must verify the presence of every vendored

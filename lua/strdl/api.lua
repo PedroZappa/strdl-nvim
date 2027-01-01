@@ -13,6 +13,7 @@ local M = {}
 local config = require('strdl.config')
 local eval_module = require('strdl.eval')
 local logs_module = require('strdl.logs')
+local console_float = require('strdl.console_float')
 local log = require('strdl.log')
 local ui = require('strdl.ui')
 local runtime = require('strdl.runtime')
@@ -38,14 +39,17 @@ local metadata_mod = require('strdl.metadata')
 local scaffold_mod = require('strdl.scaffold')
 local mcp = require('strdl.mcp')
 local mcp_runtime = require('strdl.mcp_runtime')
+local voices = require('strdl.voices')
 
 M.ui = ui
 M.snippets = snippets
 M.samples = samples.pick
 M.samples_available = samples.available
+M.voices = voices.pick
 M.workspace = workspace
 M.visual = visual
 M.sidebar = sidebar_mod
+M.console_float = console_float
 M.reference_pick = reference_picker.pick
 M.mcp = mcp
 M.export = export_module
@@ -632,6 +636,40 @@ function M.logs(opts)
   return logs_module.show(opts)
 end
 
+--- Resolve the code buffer that should anchor the console float.
+---
+--- Prefers a visible Strudel buffer in the current tab, falling back to the
+--- current buffer so placement can report an unavailable anchor safely.
+---@return bufnr Buffer number to anchor the console float.
+---@private
+local function console_anchor()
+  local current = vim.api.nvim_get_current_buf()
+  local current_ft = vim.bo[current].filetype
+  if (current_ft == 'strudel' or current_ft == 'strdl')
+    and vim.fn.bufwinid(current) > 0 then
+    return current
+  end
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local bufnr = vim.api.nvim_win_get_buf(win)
+    local ft = vim.bo[bufnr].filetype
+    if ft == 'strudel' or ft == 'strdl' then
+      return bufnr
+    end
+  end
+  return current
+end
+
+--- Toggle the anchored live console float.
+---
+--- Delegates to `strdl.console_float.toggle`, which streams bounded `StrdlLog`
+--- entries into a bottom-right float anchored to the resolved code buffer.
+---@param bufnr bufnr|nil Explicit anchor buffer; defaults to the active Strudel buffer.
+---@return boolean Whether the console float is open after the call.
+---@see strdl.console_float.toggle
+function M.console(bufnr)
+  return console_float.toggle(bufnr or console_anchor())
+end
+
 --- Build the status summary consumed by statusline and dashboard code.
 --
 -- Gathers the active config, current session, auto-eval and mute flags and the
@@ -1216,7 +1254,7 @@ end
 ---
 --- Uses `effects.mixer` config for the default preset and project preset file.
 --- A nil `name` refreshes the active block or restores the remembered setting.
---- Never evaluates or starts a set.
+--- Edits the buffer without evaluating; `:StrdlMixer` evaluates after the edit.
 ---@param name string|nil Preset name, `'off'` to remove, or nil to refresh/restore.
 ---@param variant string|nil `'static'` or `'sliders'` for bus chains.
 ---@return table|nil Result with `applied`, `name`, `buses` and `sends`.
@@ -1244,6 +1282,24 @@ function M.mixer_toggle(variant)
     file = cfg.file,
     variant = variant,
   })
+end
+
+--- Toggle the static/sliders variant of a global mixer preset in the current buffer.
+---
+--- Switches the active or named preset between `sliders` and `static` while
+--- carrying tuned slider values into the parent method's numeric literal.
+--- Edits the buffer without evaluating; `:StrdlMixer` evaluates after the edit.
+---@param name string|nil Preset name; nil uses the active block's preset.
+---@return table|nil Result from `strdl.mixer.toggle_variant`, or nil on error.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.mixer.toggle_variant
+function M.mixer_toggle_variant(name)
+  local cfg = require('strdl.config').get().effects.mixer
+  return require('strdl.mixer').toggle_variant(
+    vim.api.nvim_get_current_buf(), name, {
+      default = cfg.preset,
+      file = cfg.file,
+    })
 end
 
 --- Add one vetted effect bus to the global mixer, wired to every audio track.

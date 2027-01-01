@@ -60,11 +60,12 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
   `websocket(addr)` signals (ADR-0076), user-supplied loopback soundfonts
   (runtime.engine.soundfonts), and `:StrdlEnableAudioCapture` for explicit
   per-session audio device enumeration (ADR-0072); all default off.
-- **Sidebar and offline reference** — a six-tab `strdl://sidebar`
-  (`patterns`, `sounds`, `reference`, `console`, `settings`, `export`) with a
-  trusted workspace tree, local git and diagnostic markers, sound and map
-  browsing, and session-only settings; enter it with `:StrdlSidebar` or
-  `<leader>sb`.
+- **Sidebar and offline reference** — a five-tab `strdl://sidebar`
+  (`patterns`, `sounds`, `reference`, `settings`, `export`) with a trusted
+  workspace tree, local git and diagnostic markers, sound and map browsing,
+  deduplicated live runtime status, and session-only settings; enter it with
+  `:StrdlSidebar` or `<leader>sb`. `:StrdlConsole` toggles a bottom-right float
+  streaming live console output.
   Method docs come from a bundled offline dataset, so `:StrdlReference` and the
   opt-in editor reference hover work without a network connection or a
   third-party plugin. Picking an example never evaluates it.
@@ -185,7 +186,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 59 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 61 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -196,14 +197,14 @@ All 59 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlNew` | Open a new unnamed Strudel buffer in the current window and `:lcd` to the Strudel Vault so `:w <name>.strdl` saves there |
 | `:StrdlMetadata` | Add or update the `@strdl` title/tags/description header |
 | `:StrdlScaffold` | Insert a C major / 120 BPM decoupled motif/voice `arrange` scaffold with a studio mixer over its tracks |
-| `:StrdlScaffoldWizard` | Prompt for key, mode, motif style, BPM, meter, instruments and optional layers, then insert |
+| `:StrdlScaffoldWizard` | Prompt for style, instrument preset picks, section names, key, mode, motif style, BPM, meter, instruments and optional layers, then insert |
 | `:StrdlScaffoldRetune` | Retune key and tempo of an existing scaffold without editing its motifs |
 | `:StrdlScaffoldTempo {bpm}` | Set only the scaffold BPM constant without prompts |
 | `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute drums, bass, synth, counter, chords or all without prompts |
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
 | `:StrdlScaffoldSection [cycle]` | Report the live `arrange` section, or for an explicit cycle |
 | `:StrdlEffect [chain] [static\|sliders]` | Apply/toggle a vetted effect chain on the instrument under the cursor |
-| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | Apply, refresh, toggle, swap or remove an opt-in global mixer of shared effect buses |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders\|toggle]` | Apply, refresh, toggle sliders/static or toggle/remove an opt-in global mixer of shared effect buses |
 | `:StrdlMixerBus [effect]` | Add a vetted effect bus wired to every track in the mixer (fuzzy picker with no argument) |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `buffer` (default), `node`, `line`, `selection`, or `mini` |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
@@ -219,7 +220,9 @@ All 59 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlPreview [path]` | Preview an exported PNG (`vim.ui.img`) or WAV (consent-gated) locally |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | Explicit external I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers (Telescope or fallback) |
+| `:StrdlVoices [filter]` | Offline name-only `s("...")` voice picker with insert, swap and preview actions |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback and save-triggered eval toggle |
+| `:StrdlConsole` | Toggle the bottom-right float streaming live console output |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance / health |
 | `:StrdlPerf` / `:StrdlTutorial` / `:StrdlBootstrap` | Advisory metrics / cheatsheet / opt-in LSP and parser install |

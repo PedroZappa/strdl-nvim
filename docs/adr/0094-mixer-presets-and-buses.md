@@ -76,3 +76,52 @@ reference (`lua/strdl/data/reference.json`) establish:
   aliases mapped to bus ids `1..N`; bus `0` remains the upstream default.
 - Multi-send instruments generate one send stem per bus plus a dry stem; the
   generated code stays readable and bounded.
+
+## Amendment (2026-12-31): single-bus default and orbit separation
+
+### Problem
+
+The original claim of "minimal DSP duplication" conflated shared *effect
+processing* with shared *source synthesis*. In the pinned runtime, `bus` is a
+single numeric control per hap, and each `<var>.bus(id)` stem re-evaluates the
+whole pattern (`superdough.mjs:972-976`, `@strudel/core/controls.mjs:80-91`).
+The default two-bus `studio` preset therefore evaluated every section three
+times (dry + delay send + hall send): a 16-cycle `arrange` produced 603 haps
+instead of 204 without the mixer, with 63 haps in one chorus cycle against
+`runtime.audio.max_polyphony = 16`. Both bus receivers also defaulted to
+orbit 1, so their delay and reverb controls overwrote each other, and the
+`space` chain's `roomsize(slider(...))` regenerated the stereo convolver
+impulse response (up to 15 seconds of audio) on every slider step
+(`superdoughoutput.mjs:69-93`, `reverb.mjs:26-56`).
+
+### Decision
+
+1. `BUILTIN.studio` now declares one shared `fx` bus with a new vetted
+   `studio` chain (`.delay(...).delayfeedback(...).room(...).roomsize(4)`),
+   combining the previous delay and hall character with a fixed reverb size.
+   Total send levels per section are unchanged (0.35 / 0.4 / 0.55 / 0.35), so
+   dry compensation and mix balance stay the same. Default generated sections
+   evaluate twice (dry + send), not three times: 402 haps over the same
+   16-cycle arrange.
+2. `space`'s slider variant keeps `roomsize(4)` fixed so tuning `room` or
+   `delay` never regenerates the impulse response.
+3. Multi-bus presets (JSON files and `:StrdlMixerBus`) remain supported and
+   now emit `.orbit(index)` on buses 2..N so each bus owns independent delay
+   and reverb nodes. Their per-instrument send stems still multiply source
+   evaluation by `(1 + number of active sends)`; this cost is opt-in.
+
+### Alternatives considered
+
+- **Serial bus chaining** (bus 1 chain feeding bus 2) would also cap source
+  evaluation at 2x for multi-bus presets, but changes `:StrdlMixerBus` from
+  parallel independent sends to a serial effect chain and invalidates its
+  documented dry-compensation contract. Rejected for this change.
+- **Removing bus sends entirely** would restore 1x evaluation but drop shared
+  send sliders; available to operators as `:StrdlMixer off`.
+
+### Consequences
+
+Generated scaffolds and default mixer blocks are five lines shorter (52 vs 57
+lines), expose 12 sliders instead of 18, and no longer include a `roomsize`
+slider. Existing buffers with older marker blocks remain valid; refreshing
+them regenerates the new single-bus block.

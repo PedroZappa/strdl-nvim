@@ -818,7 +818,7 @@ local function validate(cfg)
     if type(cfg.reference.sidebar.relative_numbers) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'reference.sidebar.relative_numbers must be a boolean'
     end
-    local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true, export = true }
+    local sections = { patterns = true, sounds = true, reference = true, settings = true, export = true }
     if type(cfg.reference.sidebar.default_section) ~= 'string'
       or not sections[cfg.reference.sidebar.default_section] then
       last_errors[#last_errors + 1] = 'reference.sidebar.default_section must name a sidebar section'

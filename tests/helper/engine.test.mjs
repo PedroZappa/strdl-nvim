@@ -402,8 +402,10 @@ export default [
       assert.ok(html.includes('sampleRegistration'), 'evaluation waits for sample registration');
       assert.ok(html.includes('uzu-drumkit/main/rd/'),
         'registers the ride cymbal alias from uzu-drumkit rd');
-      assert.ok(html.includes("import { registerGmSoundfonts } from './soundfonts.mjs'"),
-        'imports the bounded GM soundfont loader');
+      assert.ok(html.includes("import { registerGmSoundfonts, WAVE2_CANDIDATES } from './soundfonts.mjs'"),
+        'imports the bounded GM soundfont loader and audition candidates');
+      assert.ok(html.includes('wave2Audition ? WAVE2_CANDIDATES : undefined'),
+        'Wave 2 candidates stay behind an explicit audition flag');
       const fonts = readFileSync(new URL('../../runtime-helper/public/soundfonts.mjs', import.meta.url), 'utf8');
       assert.ok(fonts.includes('webaudiofontdata/sound'),
         'loads WebAudioFont presets from the upstream MIT data host');

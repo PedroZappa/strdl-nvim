@@ -124,7 +124,7 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     steps: [
       'Run :StrdlMixer studio (or <leader>sP with default config)',
       'Confirm the // @strdl mixer: begin studio ... end block appears above arrange(',
-      'Confirm default slider sends with .busgain(slider(...)) and .dry(0), plus s("bus").n(1) and s("bus").n(2) slider chains',
+      'Confirm one .bus(1).busgain(slider(...)).dry(0) send per section and one s("bus").n(1) slider chain with fixed roomsize(4)',
       'Confirm no set starts',
     ],
     check: 'one bounded mixer block with numeric bus ids and vetted chains',
@@ -135,8 +135,8 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     lines: [...SCAFFOLD],
     steps: [
       'Run :StrdlMixer studio',
-      'Confirm intro sends 0.2 to bus 1 and 0.15 to bus 2 with intro.gain(slider(0.65, ...)) on the dry stem',
-      'Confirm outro sends 0.15 to bus 1 and 0.2 to bus 2 with outro.gain(slider(0.65, ...))',
+      'Confirm intro sends 0.35 to bus 1 with intro.gain(slider(0.65, ...)) on the dry stem',
+      'Confirm outro sends 0.35 to bus 1 with outro.gain(slider(0.65, ...))',
     ],
     check: 'dry gain equals 1 minus the sum of sends; each send uses dry(0)',
   },
@@ -168,7 +168,7 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     lines: [...SCAFFOLD],
     steps: [
       'In Neovim run: :lua local d=vim.fn.getcwd().."/.strdl"; vim.fn.mkdir(d,"p"); local f=assert(io.open(d.."/mixer.json","w")); f:write([[{"presets":{"custom":{"buses":[{"name":"air","chain":"space"}],"sends":{"intro":{"air":0.4}}}}}]]); f:close()',
-      'Run :StrdlMixer custom and confirm const introMix = stack( with intro.gain(slider(0.6, ...)), intro.bus(1).busgain(slider(0.4, ...)).dry(0) and s("bus").n(1).room(slider(...)).roomsize(slider(...))',
+      'Run :StrdlMixer custom and confirm const introMix = stack( with intro.gain(slider(0.6, ...)), intro.bus(1).busgain(slider(0.4, ...)).dry(0) and s("bus").n(1).room(slider(...)).roomsize(4).delay(slider(...))',
       'Confirm arrange references [4, introMix] and no bare intro stems play at top level',
       'Remove the temporary file with :lua os.remove(vim.fn.getcwd().."/.strdl/mixer.json")',
     ],
@@ -192,7 +192,7 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     lines: [...SCAFFOLD],
     steps: [
       'Run :StrdlMixer studio (sliders is now the default) and confirm intro.gain(slider(...)) and intro.bus(1).busgain(slider(...)).dry(0)',
-      'Confirm each send stem carries EOL virtual text naming its bus effect (dub or space)',
+      'Confirm each send stem carries EOL virtual text naming its bus effect (studio)',
       'Confirm long bus chains show one virtual row below with bars aligned under each parent method name',
       'Click a send bar on its virtual row with the mouse and confirm only that slider changes',
     ],
@@ -205,8 +205,8 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     steps: [
       'Run :StrdlMixer studio (default sliders) and confirm the four built-in mix stacks',
       'Run :StrdlMixerBus warm (or bare :StrdlMixerBus for the fuzzy effect picker)',
-      'Confirm s("bus").n(3).lpf(slider(...)).gain(slider(...)) and every track gains a bus(3).busgain(slider(0.25, 0, 1, 0.05)).dry(0) send with reduced dry stem gain',
-      'Confirm EOL virtual text on bus 3 send stems names warm',
+      'Confirm s("bus").n(2).orbit(2).lpf(slider(...)).gain(slider(...)) and every track gains a bus(2).busgain(slider(0.25, 0, 1, 0.05)).dry(0) send with reduced dry stem gain',
+      'Confirm EOL virtual text on bus 2 send stems names warm',
     ],
     check: 'added bus uses a vetted chain and sends to every track with dry compensation',
   },
@@ -216,10 +216,10 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     lines: [...SCAFFOLD],
     steps: [
       'Run :StrdlMixer studio sliders, then :StrdlMixerBus warm and :StrdlMixerBus tape',
-      'Confirm bus 1 (dub) chain bars and bus(1).busgain(slider(...)) send bars share one colour, and bus 2 (space) chain and send bars share a second colour',
-      'Confirm bus 3 (warm) chain bars and bus(3).busgain(slider(...)) send bars share the warm colour, matching the dry stem .gain(slider(...)) bars',
-      'Confirm bus 4 (tape) chain bars and bus(4).busgain(slider(...)) send bars share a purple colour distinct from warm, dub and space',
-      'Use <Left>/<Right> on a bus 4 bar and confirm it keeps the purple colour after the value changes',
+      'Confirm bus 1 (studio) chain bars and bus(1).busgain(slider(...)) send bars share one colour',
+      'Confirm bus 2 (warm) chain bars and bus(2).busgain(slider(...)) send bars share the warm colour, matching the dry stem .gain(slider(...)) bars',
+      'Confirm bus 3 (tape) chain bars and bus(3).busgain(slider(...)) send bars share a purple colour distinct from warm and studio',
+      'Use <Left>/<Right> on a bus 3 bar and confirm it keeps the purple colour after the value changes',
       'If two hues are hard to tell apart under your colorscheme, note which effect to override with :highlight StrdlSlider<Effect>',
     ],
     check: 'gain bars share the warm colour, distortion and modulation buses share a purple theme-linked colour for their chains and sends, and other categories stay distinct',
@@ -230,7 +230,7 @@ export const CASES = /** @type {Array<MixerCase>} */ ([
     lines: [...SCAFFOLD],
     steps: [
       'Run :StrdlMixer studio with no variant argument',
-      'Confirm slider(...) bars appear on dry stems, send .busgain(...) stems and both s("bus").n(...) chains',
+      'Confirm slider(...) bars appear on dry stems, send .busgain(...) stems and the s("bus").n(1) chain',
       'Use <Left>/<Right> over one send bar and confirm the live value changes without re-evaluation',
       'Run :StrdlMixer studio static and confirm the same block has fixed numeric gains and no slider(...) calls',
     ],

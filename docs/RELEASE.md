@@ -1,21 +1,19 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.8.0` is the current published release (2026-12-26, `0844381`).
-By operator decision on 2026-12-31, all post-`v1.8.0` work is grouped into a
-single `v1.10.0` minor release. That includes the local `v1.9.0` tag at
-`a9b8b96` (2026-12-29, unpublished and superseded): the opt-in ADR-0082
+**Status:** `v1.10.0` is the current published release (2026-12-31,
+`a8a44f3`). By operator decision on 2026-12-31, all post-`v1.8.0` work was
+grouped into that single `v1.10.0` minor. That includes the local `v1.9.0` tag
+at `a9b8b96` (2026-12-29, unpublished and superseded): the opt-in ADR-0082
 context writer and ADR-0083 muted runtime endpoint, the
 `strudel-lsp-server@1.9.4` / `tree-sitter-strudel@3.0.2` pins
 (ADR-0084/0085), the Atlas-derived offline reference (ADR-0086), and the
 R-137/R-138/R-140/R-141/R-144/R-145 closures, plus the subsequent
 R-147 / ADR-0088–0100 mixer, scaffold and slider work. R-139's residual-risk
 acceptance is signed in `strudel-mcp/docs/development/
-RUNTIME_A1_THREAT_MODEL.md`; GitHub release publication remains
-operator-gated. See
-[`v1.10.0` candidate readiness](#v1100-candidate-readiness).
-`config_version = 1` and `strdl/1` are unchanged. `v1.7.0` was the
-preceding published release (2026-12-23, `5ea3d45`; required CI run
-`51343236625`). This is the sole authority for current release status and
+RUNTIME_A1_THREAT_MODEL.md`. See [`v1.10.0` release](#v1100-release-published).
+`config_version = 1` and `strdl/1` are unchanged. `v1.8.0` was the
+preceding published release (2026-12-26, `0844381`). This is the sole
+authority for current release status and
 compatibility pins; earlier release records below are historical.
 `v1.5.1` was the preceding patch release (LSP pin refresh), tagged on
 2026-12-21; its gate evidence is recorded below.
@@ -80,10 +78,10 @@ Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
 
-## `v1.10.0` candidate readiness
+## `v1.10.0` release (published)
 
-The candidate on local `main` (17 commits past the unpublished `v1.9.0` tag)
-groups the `v1.9.0` candidate content with R-147, R-142/R-143 follow-ups and
+The release at `a8a44f3` groups the `v1.9.0` candidate content with R-147,
+R-142/R-143 follow-ups and
 ADR-0088–0100: anchored arrange HUD, formatted effect-chain preview,
 cursor-based effect target resolution, named and aligned virtual slider rows,
 opt-in global mixer presets with per-instrument sends and additive vetted
@@ -107,10 +105,9 @@ slider colours. `config_version = 1`, protocol `strdl/1`, the three
   `static` and `sliders` variant switches.
 - Required CI matrix green: run `52966324712` at `df85a52` (4/4 required jobs;
   one macOS stable runner cancellation with no steps was resolved by rerun).
-- Remaining operator gate: authorize the annotated `v1.10.0` tag, its push,
-  and GitHub release publication. Version grouping is decided: a single
-  `v1.10.0` minor supersedes the unpublished `v1.9.0` tag. No tag, push or
-  publication is automatic.
+- Published: annotated tag `v1.10.0` created on `main` at `a8a44f3`, pushed,
+  and published as the GitHub release on 2026-12-31. New work lands on `dev`;
+  see [`VERSIONING.md`](VERSIONING.md) for the branch flow.
 
 ## `v1.8.0` release (published)
 
@@ -264,7 +261,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived. Full-window backgrounds for underscoreless draw methods and Hydra (ADR-0060/0068) use the same backend; ADR-0068 documents fidelity deviations |
 | `v1.7.0` additive surface | `lsp.completion.identifier_trigger = true`, `runtime.network.sample_maps = true`, `reference.sidebar.auto_open = true`, `:StrdlPreview [path]` | `config_version = 1` and `strdl/1` unchanged; curated LSP diagnostic severity, one-step bootstrap, sidebar auto-open and buffered full-window PNG frames; 18/18 operator full-window wizard verdicts in `tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl` |
 | `v1.8.0` additive surface | live `slider()` extmarks, `runtime.engine.feed_strudel`, `runtime.engine.soundfonts`, `runtime.network.websocket`, `visual.slider.mouse`, `visual.background`, `lsp.completion.widget_options`, `:StrdlEnableAudioCapture` | `config_version = 1`, `strdl/1` and pins unchanged; bounded websocket signals, Chromium launch policy, waterfall `_spectrum` parity, composite layer reuse and chord-mark fixes; 11/11 chord-audio and 30/30 extmarks operator walks passed |
-| `v1.10.0` additive surface (candidate) | `effects.mixer` config, `:StrdlMixer`, `:StrdlMixerBus`, `:StrdlNew`, `StrdlSlider<Effect>` highlight groups, aligned virtual slider rows, 16-bus and 128-slider caps | `config_version = 1`, `strdl/1` and pins unchanged; vetted-bus model only, dry-only strips for unsent tracks, tuned gain retention across `static`/`sliders` switches (R-148), and 12/12 recorded `make mixer-wizard` operator passes |
+| `v1.10.0` additive surface | `effects.mixer` config, `:StrdlMixer`, `:StrdlMixerBus`, `:StrdlNew`, `StrdlSlider<Effect>` highlight groups, aligned virtual slider rows, 16-bus and 128-slider caps | `config_version = 1`, `strdl/1` and pins unchanged; vetted-bus model only, dry-only strips for unsent tracks, tuned gain retention across `static`/`sliders` switches (R-148), and 12/12 recorded `make mixer-wizard` operator passes |
 
 See [ADR-0024](adr/0024-v1-api-stability.md) for the stable, opt-in-stable, and
 experimental surface tiers.
@@ -720,7 +717,7 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       release on 2026-12-23. Each Git-mutating step had explicit operator
       approval; `main` HEAD equals the published `v1.7.0` tag.
 
-### `v1.8.0` release artifacts (prepared)
+### `v1.8.0` release artifacts
 
 - [x] `CHANGELOG.md` has a `1.8.0` section; `VERSIONING.md` records the group
       and its candidate status.
@@ -737,14 +734,14 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       and the tag, and published the GitHub release on 2026-12-26 with
       explicit operator approval for each Git-mutating step.
 
-### `v1.10.0` release artifacts (prepared)
+### `v1.10.0` release artifacts
 
 - [x] Operator decision 2026-12-31: group all post-`v1.8.0` work into a single
       `v1.10.0` minor; the local `v1.9.0` tag at `a9b8b96` stays unpublished.
-- [x] `CHANGELOG.md` has a `1.10.0` candidate section containing the former
+- [x] `CHANGELOG.md` has a `1.10.0` section containing the former
       `1.9.0` candidate and all unreleased entries; `VERSIONING.md` records
       the grouping.
-- [x] `NO_COLOR=1 make verify` green at the prepared candidate on `main`:
+- [x] `NO_COLOR=1 make verify` green at the release candidate on `main`:
       1351/1351 checks across 79/79 specs, 386 documented files, strict JS
       types, 80-column Markdown, whitespace and structured health clean;
       `make docs-tags && make clean`, `sh -n` and `git diff --check` clean.

@@ -242,6 +242,7 @@ local fake_api = {
   grant_autoplay = recorder('grant_autoplay'),
   go = recorder('go'),
   logs = recorder('logs'),
+  console = recorder('console'),
   status = recorder('status'),
   transport_info = recorder('transport_info'),
   transport = recorder('transport'),
@@ -426,7 +427,8 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'StrdlHush', 'StrdlPanic', 'StrdlTempo', 'StrdlMute',
     'StrdlRestartLsp', 'StrdlDiagnostics', 'StrdlStart', 'StrdlQuit',
     'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio', 'StrdlGo',
-    'StrdlToggleAutoEval', 'StrdlToggleSaveEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
+    'StrdlToggleAutoEval', 'StrdlToggleSaveEval', 'StrdlHistory', 'StrdlLogs',
+    'StrdlConsole', 'StrdlPerf',
     'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlSidebar', 'StrdlReference', 'StrdlVisual',
     'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot', 'StrdlNew', 'StrdlMetadata',
     'StrdlBootstrap', 'StrdlInstallRuntime',
@@ -466,6 +468,8 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   test.ok(calls.toggle_save_eval ~= nil, 'toggle save eval reaches the API')
   vim.cmd('StrdlHistory')
   vim.cmd('StrdlLogs')
+  vim.cmd('StrdlConsole')
+  test.ok(calls.console ~= nil, 'console command toggles the live float through the API')
   vim.cmd('StrdlPerf')
   vim.cmd('StrdlTutorial')
   vim.cmd('StrdlInfo')
@@ -487,9 +491,9 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlSidebar note')
   test.eq(calls['sidebar.show_word'][1], 'note', 'reference word shows a compact popup')
   test.eq(calls['sidebar.focus'], nil, 'word popup does not focus a sidebar')
-  vim.cmd('StrdlSidebar console')
+  vim.cmd('StrdlSidebar settings')
   test.ok(calls['sidebar.open'] ~= nil, 'section command opens the sidebar')
-  test.eq(calls['sidebar.set_section'][1], 'console', 'section name switches through the sidebar API')
+  test.eq(calls['sidebar.set_section'][1], 'settings', 'section name switches through the sidebar API')
   test.ok(calls['sidebar.focus'] ~= nil, 'section command focuses the opened sidebar')
   vim.cmd('StrdlReference note')
   test.eq(calls.reference_pick[1].filter, 'note', 'reference command opens the picker with a filter')

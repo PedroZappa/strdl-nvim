@@ -505,18 +505,29 @@ function M.setup(api)
   })
 
   --- Apply, refresh, toggle, swap or remove a global mixer preset (ADR-0094).
-  ---@note Proxies `api.mixer` / `api.mixer_toggle`; no name refreshes or restores.
+  ---
+  --- `<preset> toggle` switches that preset's sliders/static variant while
+  --- keeping the last value in the parent method; bare `toggle` removes or
+  --- restores the block. Every successful edit evaluates the buffer.
+  ---@note Proxies `api.mixer`, `api.mixer_toggle`, `api.mixer_toggle_variant`.
   define('StrdlMixer', function(args)
     local parts = vim.split(args.args, '%s+', { trimempty = true })
     local name = parts[1]
     local variant = parts[2]
-    if variant ~= nil and variant ~= 'static' and variant ~= 'sliders' then
-      notify_error({ message = 'mixer variant must be static or sliders' })
+    if variant ~= nil and variant ~= 'static' and variant ~= 'sliders'
+      and variant ~= 'toggle' then
+      notify_error({ message = 'mixer variant must be static, sliders or toggle' })
+      return
+    end
+    if name == 'toggle' and variant == 'toggle' then
+      notify_error({ message = 'mixer toggle takes no toggle variant' })
       return
     end
     local result, err
     if name == 'toggle' then
       result, err = api.mixer_toggle(variant)
+    elseif variant == 'toggle' then
+      result, err = api.mixer_toggle_variant(name)
     else
       result, err = api.mixer(name, variant)
     end
@@ -527,22 +538,26 @@ function M.setup(api)
     local message = result.applied
       and ('strdl.nvim mixer: ' .. tostring(result.name) .. ' ('
         .. result.buses .. ' buses, ' .. result.sends .. ' sends'
-        .. (variant ~= 'static' and ', sliders' or '') .. ')')
+        .. (result.variant ~= 'static' and ', sliders' or ', static') .. ')')
       or 'strdl.nvim mixer: removed (setting remembered)'
     require('strdl.notify').safe(message, vim.log.levels.INFO,
       { title = 'strdl.nvim' })
+    api.eval({ scope = 'buffer', bufnr = vim.api.nvim_get_current_buf() },
+      notify_error)
   end, {
     nargs = '*',
     desc = 'Apply, refresh, toggle, swap or remove a global mixer preset',
     complete = function(arg_lead, cmd_line, _cursor_pos)
       local parts = vim.split(cmd_line, '%s+', { trimempty = true })
       local options = {}
-      if #parts <= 2 then
+      local at_second = #parts >= 3
+        or (#parts == 2 and cmd_line:match('%s$') ~= nil)
+      if at_second then
+        options = { 'static', 'sliders', 'toggle' }
+      else
         options = require('strdl.mixer').names()
         options[#options + 1] = 'off'
         options[#options + 1] = 'toggle'
-      else
-        options = { 'static', 'sliders' }
       end
       return vim.tbl_filter(function(item)
         return item:sub(1, #arg_lead) == arg_lead
@@ -631,7 +646,7 @@ function M.setup(api)
   -- as a reference word; no argument toggles and focuses the sidebar.
   ---@note Proxies `api.sidebar.open/set_section/focus/show_word/toggle`.
   define('StrdlSidebar', function(args)
-    local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true, export = true }
+    local sections = { patterns = true, sounds = true, reference = true, settings = true, export = true }
     if sections[args.args] then
       api.sidebar.open()
       api.sidebar.set_section(args.args)
@@ -920,6 +935,12 @@ function M.setup(api)
     api.logs({})
   end, { nargs = 0, desc = 'Open captured runtime logs and errors' })
 
+  --- Toggle the anchored bottom-right live console float.
+  ---@note Proxies `api.console()` with no arguments.
+  define('StrdlConsole', function()
+    api.console()
+  end, { nargs = 0, desc = 'Toggle the bottom-right live console float' })
+
   --- Show evaluation, frame, event and control budgets.
   ---@note Proxies `api.perf()` and formats the snapshot with `perf_lines`.
   define('StrdlPerf', function()
@@ -966,6 +987,13 @@ function M.setup(api)
     local filter = args.args ~= '' and args.args or nil
     api.samples('all:', { filter = filter })
   end, { nargs = '?', desc = 'Browse all sample sources with Telescope or the vim.ui.select fallback' })
+
+  --- Browse offline name-only voice handles with the shared picker contract.
+  ---@note Proxies `api.voices({ filter = args or nil })`; never evaluates.
+  define('StrdlVoices', function(args)
+    local filter = args.args ~= '' and args.args or nil
+    api.voices({ filter = filter })
+  end, { nargs = '?', desc = 'Browse offline sample voice handles with insert, swap and preview actions' })
 
   --- Enable, disable, toggle, or select the opt-in Hydra visual source.
   --

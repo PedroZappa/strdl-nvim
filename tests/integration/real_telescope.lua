@@ -84,5 +84,30 @@ if type(preview) ~= 'table' or #preview == 0 then
   return
 end
 
-print('MANUAL: confirm preview highlighting and <CR>/<C-i>/<C-p> actions in an interactive session')
-finish('PASS', ':Telescope strdl snippets is registered with all three shared actions')
+local voices = require('strdl.voices')
+local telescope_module = require('strdl.telescope')
+local voice_entries = voices.SOURCE.available({ filter = 'AJKPercusyn' })
+if #voice_entries == 0 then
+  finish('FAIL', 'voice picker source produced no entries for AJKPercusyn')
+  return
+end
+for _, action in ipairs({ 'insert', 'swap', 'preview_only' }) do
+  local normalized, err = voices.SOURCE.normalize_action(action)
+  if not normalized or err then
+    finish('FAIL', 'voice action ' .. action .. ' is not available: '
+      .. tostring(err and err.message or err))
+    return
+  end
+end
+local voice_preview = voices.SOURCE.preview_lines(voice_entries[1])
+if type(voice_preview) ~= 'table' or #voice_preview == 0 then
+  finish('FAIL', 'voice preview produced no lines')
+  return
+end
+if type(telescope_module.pick) ~= 'function' then
+  finish('FAIL', 'strdl.telescope.pick is missing')
+  return
+end
+
+print('MANUAL: confirm preview highlighting and <CR>/<C-i>/<C-p> actions for snippets and voices')
+finish('PASS', ':Telescope strdl snippets is registered; voice source parity with all three actions verified')

@@ -126,6 +126,62 @@ function loadGeneratedPresets() {
   return JSON.parse(last);
 }
 
+/**
+ * Generate tuned static and slider mixer code through headless Neovim.
+ *
+ * Tunes one dry stem and one bus chain slider, switches to static and back,
+ * and verifies that the tuned values survive both generated variants before
+ * the hidden Chromium engine evaluates them (R-148).
+ *
+ * @returns {{static_code: string, sliders_code: string}} Generated code pair.
+ */
+function loadTunedVariantSwitch() {
+  const script = [
+    `vim.opt.runtimepath:prepend(${JSON.stringify(ROOT)})`,
+    "package.path = '" + ROOT + "/?.lua;' .. '" + ROOT + "/lua/?.lua;' .. package.path",
+    "package.loaded['strdl.api'] = { set_slider = function(_, _, cb) if cb then cb(nil) end return true end }",
+    "local mixer = require('strdl.mixer')",
+    "local sliders = require('strdl.slider')",
+    "local scaffold = require('strdl.scaffold')",
+    'sliders.setup({ enabled = true, mouse = false })',
+    'local bufnr = vim.api.nvim_create_buf(false, true)',
+    'vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, (scaffold.generate({ mixer = "off" })))',
+    "assert(mixer.apply(bufnr, 'warm', { variant = 'sliders' }))",
+    'local found = sliders.refresh(bufnr)',
+    'local dry, lpf',
+    'for _, descriptor in ipairs(found) do',
+    '  if descriptor.effect == "gain" and not dry then dry = descriptor end',
+    '  if descriptor.effect == "lpf" and not lpf then lpf = descriptor end',
+    'end',
+    'assert(dry and lpf, "warm sliders were not detected")',
+    'assert(sliders.set_value(bufnr, dry.id, 0.45), "dry slider tune failed")',
+    'assert(sliders.set_value(bufnr, lpf.id, 1600), "bus slider tune failed")',
+    "assert(mixer.apply(bufnr, 'warm', { variant = 'static' }))",
+    'local static_code = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), "\\n")',
+    'assert(static_code:find("intro.gain(0.45)", 1, true), "static dry value lost")',
+    'assert(static_code:find("s(\\"bus\\").n(1).lpf(1600)", 1, true), "static bus value lost")',
+    "assert(mixer.apply(bufnr, 'warm', { variant = 'sliders' }))",
+    'local sliders_code = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), "\\n")',
+    'assert(sliders_code:find("slider(0.45, 0, 1, 0.05)", 1, true), "slider dry value lost")',
+    'assert(sliders_code:find("slider(1600, 200, 4000, 50)", 1, true), "slider bus value lost")',
+    'print(vim.json.encode({ static_code = static_code, sliders_code = sliders_code }))',
+  ].join('\n');
+  const file = path.join(process.env.TMPDIR || '/tmp', 'opencode-real-mixer-switch.lua');
+  fs.writeFileSync(file, script + '\n');
+  const result = spawnSync('nvim', ['--headless', '--noplugin', '-u', 'NONE', '-l', file], {
+    cwd: ROOT, encoding: 'utf8',
+  });
+  fs.unlinkSync(file);
+  if (result.status !== 0) {
+    throw new Error(`failed to generate tuned variant switch: ${result.stderr}`);
+  }
+  const last = result.stdout.trim().split('\n').at(-1);
+  if (!last) throw new Error('empty tuned variant switch output');
+  return /** @type {{static_code: string, sliders_code: string}} */ (JSON.parse(last));
+}
+
+const TUNED = loadTunedVariantSwitch();
+
 const CASES = [
   {
     name: 'one numeric bus with two independent send gains',
@@ -170,7 +226,11 @@ const GENERATED = loadGeneratedPresets().map((preset) => ({
   name: `generated preset ${preset.name}`,
   code: preset.code,
 }));
-const ALL_CASES = [...CASES, ...GENERATED];
+const TUNED_CASES = [
+  { name: 'tuned static variant after sliders switch', code: TUNED.static_code },
+  { name: 'tuned sliders variant after static switch', code: TUNED.sliders_code },
+];
+const ALL_CASES = [...CASES, ...GENERATED, ...TUNED_CASES];
 
 console.log(`INFO: real bus-model probe (${ALL_CASES.length} shapes)`);
 console.log('INFO: local page only; no audio consent, visible window, network or telemetry');

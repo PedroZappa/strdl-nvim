@@ -3,21 +3,23 @@
 -- Owns the bounded template behind `:StrdlScaffold` / `<leader>sC` and the
 -- interactive setup behind `:StrdlScaffoldWizard` / `<leader>sW`. `M.generate`
 -- turns explicit, bounded options (root, mode, tempo, meter, motif style,
--- per-section instruments, optional drums/bass/synth layers and a built-in
--- studio mixer) into plain Strudel source with mini-notation motifs decoupled
--- from voice bindings; `M.configure` prompts for those options with `vim.ui`.
--- Edits are
--- explicit, bounded and undoable in one step, and never evaluate, grant consent
--- or start a runtime. Choices are ephemeral per insert: no config is changed.
+-- instrument presets, per-section instruments, optional drums/bass/synth layers
+-- and a built-in studio mixer) into plain Strudel source with mini-notation
+-- motifs decoupled from voice bindings; `M.configure` prompts for those options
+-- with `vim.ui`. Edits are explicit, bounded and undoable in one step, and
+-- never evaluate, grant consent or start a runtime. Choices are ephemeral per
+-- insert: no config is changed.
 ---@module 'strdl.scaffold'
 
 local M = {}
 
 local notify = require('strdl.notify')
+local gm_voices = require('strdl.gm_voices')
 
 --- Section names in declaration and timeline order.
 ---@type string[]
 local SECTIONS = { 'intro', 'verse', 'chorus', 'outro' }
+local MAX_SECTIONS = 8
 
 --- Default cycle counts paired with `SECTIONS`.
 ---@type integer[]
@@ -48,17 +50,318 @@ local STYLE_VOICES = {
 ---@type string
 local SWING_SUFFIX = '.swing(4)'
 
+--- Accepted generated bass voices, including the registered GM synth bass.
+---@type string[]
+local BASS_VOICES = {
+  'sine', 'triangle', 'gm_acoustic_bass', 'gm_synth_bass_1',
+}
+
 --- All accepted voice literals for generated and hand-edited scaffolds.
+---
+--- Derived from the offline built-in synths and the generated GM voice
+--- catalogue so `scaffold.validate` and `M.instrument_presets` share one
+--- authoritative voice allow-list.
 ---@type table<string,boolean>
 local VOICE_NAMES = {}
 for _, name in ipairs(INSTRUMENTS) do VOICE_NAMES[name] = true end
-for _, name in ipairs(STYLE_VOICES) do VOICE_NAMES[name] = true end
+for _, name in ipairs(BASS_VOICES) do VOICE_NAMES[name] = true end
+for _, name in ipairs(gm_voices.names()) do VOICE_NAMES[name] = true end
 
 --- Default lead instrument for each section.
 ---@type table<string,string>
 local DEFAULT_INSTRUMENTS = {
   intro = 'sine', verse = 'triangle', chorus = 'sawtooth', outro = 'sine',
 }
+
+--- Bounded instrument presets offered by the setup wizard.
+--- Each preset maps the four section leads and the voiced optional layers to
+--- allow-listed superdough synths or registered GM soundfonts.
+---@type table<string,table<string,any>>
+local INSTRUMENT_PRESETS = {
+  classic = {
+    instruments = {
+      intro = 'sine', verse = 'triangle', chorus = 'sawtooth', outro = 'sine',
+    },
+    layer_voices = { bass = 'sine', counter = 'triangle', chords = 'sine' },
+  },
+  warm = {
+    instruments = {
+      intro = 'triangle', verse = 'sine', chorus = 'triangle', outro = 'sine',
+    },
+    layer_voices = { bass = 'sine', counter = 'sine', chords = 'triangle' },
+  },
+  bright = {
+    instruments = {
+      intro = 'square', verse = 'sawtooth', chorus = 'square',
+      outro = 'sawtooth',
+    },
+    layer_voices = { bass = 'triangle', counter = 'square', chords = 'triangle' },
+  },
+  brass = {
+    instruments = {
+      intro = 'gm_tenor_sax', verse = 'gm_trumpet', chorus = 'gm_tenor_sax',
+      outro = 'gm_tenor_sax',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_trumpet',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  keys = {
+    instruments = {
+      intro = 'gm_electric_piano_1', verse = 'gm_electric_piano_1',
+      chorus = 'gm_trumpet', outro = 'gm_electric_piano_1',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_tenor_sax',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  -- Wave 1 genre presets: only registered `GM_FONTS` keys + built-in synths.
+  -- Voice registers assume C3-E4 leads, C2-D#3 bass and F3-A4 chords; see
+  -- docs/GENRE_PRESETS_MANUAL.md for opt-in listening and caveats.
+  classical_orchestra = {
+    title = 'Classical orchestra',
+    tags = { 'orchestral', 'classical', 'symphonic' },
+    instruments = {
+      intro = 'gm_clarinet', verse = 'gm_cello',
+      chorus = 'gm_brass_section', outro = 'gm_string_ensemble_1',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_cello',
+      chords = 'gm_string_ensemble_1',
+    },
+  },
+  baroque_chamber = {
+    title = 'Baroque chamber',
+    tags = { 'baroque', 'chamber', 'continuo', 'counterpoint' },
+    instruments = {
+      intro = 'gm_harpsichord', verse = 'gm_cello',
+      chorus = 'gm_harpsichord', outro = 'gm_bassoon',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_cello',
+      chords = 'gm_harpsichord',
+    },
+  },
+  romantic_salon = {
+    title = 'Romantic salon',
+    tags = { 'romantic', 'chamber', 'art-song' },
+    instruments = {
+      intro = 'gm_piano', verse = 'gm_violin',
+      chorus = 'gm_cello', outro = 'gm_piano',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_cello', chords = 'gm_piano',
+    },
+  },
+  jazz_combo = {
+    title = 'Jazz combo',
+    tags = { 'jazz', 'bebop', 'small-combo', 'cool-jazz' },
+    instruments = {
+      intro = 'gm_tenor_sax', verse = 'gm_trumpet',
+      chorus = 'gm_tenor_sax', outro = 'gm_clarinet',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_trombone',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  big_band_swing = {
+    title = 'Big band swing',
+    tags = { 'big-band', 'swing', 'Broadway', 'jump' },
+    instruments = {
+      intro = 'gm_brass_section', verse = 'gm_trumpet',
+      chorus = 'gm_brass_section', outro = 'gm_trombone',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_tenor_sax',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  blues_jump = {
+    title = 'Blues jump',
+    tags = { 'blues', 'jump-blues', 'R&B', 'shuffle' },
+    instruments = {
+      intro = 'gm_trombone', verse = 'gm_tenor_sax',
+      chorus = 'gm_trumpet', outro = 'gm_trombone',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_electric_guitar_muted',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  funk_soul = {
+    title = 'Funk and soul',
+    tags = { 'funk', 'soul', 'neo-soul', 'boogie' },
+    instruments = {
+      intro = 'gm_electric_piano_1', verse = 'gm_electric_guitar_muted',
+      chorus = 'gm_brass_section', outro = 'gm_electric_piano_1',
+    },
+    layer_voices = {
+      bass = 'gm_synth_bass_1', counter = 'gm_tenor_sax',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  disco_orchestral = {
+    title = 'Disco orchestral',
+    tags = { 'disco', 'orchestral-soul', 'Philly-soul' },
+    instruments = {
+      intro = 'gm_string_ensemble_1', verse = 'gm_electric_piano_1',
+      chorus = 'gm_string_ensemble_1', outro = 'gm_piano',
+    },
+    layer_voices = {
+      bass = 'gm_synth_bass_1', counter = 'gm_cello',
+      chords = 'gm_string_ensemble_1',
+    },
+  },
+  gospel_organ_trio = {
+    title = 'Gospel organ trio',
+    tags = { 'gospel', 'soul-jazz', 'organ-trio' },
+    instruments = {
+      intro = 'gm_electric_piano_1', verse = 'gm_brass_section',
+      chorus = 'gm_electric_piano_1', outro = 'gm_piano',
+    },
+    layer_voices = {
+      bass = 'gm_synth_bass_1', counter = 'gm_tenor_sax',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  rock_classic = {
+    title = 'Classic rock',
+    tags = { 'rock', 'classic-rock', 'pop-rock' },
+    instruments = {
+      intro = 'gm_piano', verse = 'gm_electric_guitar_muted',
+      chorus = 'gm_electric_guitar_muted', outro = 'gm_piano',
+    },
+    layer_voices = {
+      bass = 'gm_synth_bass_1', counter = 'sawtooth',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  folk_celtic = {
+    title = 'Folk and Celtic',
+    tags = { 'folk', 'Celtic', 'singer-songwriter', 'acoustic' },
+    instruments = {
+      intro = 'gm_acoustic_guitar_nylon', verse = 'gm_flute',
+      chorus = 'gm_string_ensemble_1', outro = 'gm_acoustic_guitar_nylon',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_cello',
+      chords = 'gm_acoustic_guitar_nylon',
+    },
+  },
+  bossa_nova = {
+    title = 'Bossa nova',
+    tags = { 'Latin', 'bossa-nova', 'MPB', 'Latin-jazz' },
+    instruments = {
+      intro = 'gm_acoustic_guitar_nylon', verse = 'gm_flute',
+      chorus = 'gm_tenor_sax', outro = 'gm_acoustic_guitar_nylon',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_electric_piano_1',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  salsa_mambo = {
+    title = 'Salsa mambo',
+    tags = { 'Latin', 'salsa', 'mambo', 'Latin-big-band' },
+    instruments = {
+      intro = 'gm_brass_section', verse = 'gm_trumpet',
+      chorus = 'gm_trombone', outro = 'gm_tenor_sax',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_piano', chords = 'gm_piano',
+    },
+  },
+  ambient_drone = {
+    title = 'Ambient drone',
+    tags = { 'ambient', 'new-age', 'drone', 'minimal' },
+    instruments = {
+      intro = 'sine', verse = 'gm_string_ensemble_1',
+      chorus = 'gm_cello', outro = 'sine',
+    },
+    layer_voices = {
+      bass = 'sine', counter = 'triangle',
+      chords = 'gm_string_ensemble_1',
+    },
+  },
+  cinematic_epic = {
+    title = 'Cinematic epic',
+    tags = { 'cinematic', 'film-score', 'trailer', 'dramatic' },
+    instruments = {
+      intro = 'gm_cello', verse = 'gm_string_ensemble_1',
+      chorus = 'gm_brass_section', outro = 'gm_piano',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_cello',
+      chords = 'gm_string_ensemble_1',
+    },
+  },
+  synthwave_electro = {
+    title = 'Synthwave electro',
+    tags = { 'electronic', 'synthwave', 'retrowave', 'synth-pop' },
+    instruments = {
+      intro = 'square', verse = 'sawtooth',
+      chorus = 'square', outro = 'triangle',
+    },
+    layer_voices = {
+      bass = 'gm_synth_bass_1', counter = 'square', chords = 'triangle',
+    },
+  },
+  hiphop_lofi = {
+    title = 'Lo-fi hip-hop',
+    tags = { 'hip-hop', 'lo-fi', 'boom-bap', 'hip-hop-soul' },
+    instruments = {
+      intro = 'gm_electric_piano_1', verse = 'gm_electric_piano_1',
+      chorus = 'gm_tenor_sax', outro = 'gm_piano',
+    },
+    layer_voices = {
+      bass = 'gm_synth_bass_1', counter = 'triangle',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+  reggae_dub = {
+    title = 'Reggae dub',
+    tags = { 'reggae', 'dub', 'roots', 'one-drop' },
+    instruments = {
+      intro = 'gm_electric_piano_1', verse = 'gm_electric_guitar_muted',
+      chorus = 'gm_tenor_sax', outro = 'gm_electric_piano_1',
+    },
+    layer_voices = {
+      bass = 'gm_synth_bass_1', counter = 'gm_electric_guitar_muted',
+      chords = 'gm_electric_piano_1',
+    },
+  },
+}
+
+--- Ordered instrument preset choices; `custom` asks per-section lead voices.
+---
+--- The five bundled anchors stay first so bundled style flows and existing
+--- operator walks are unchanged; Wave 1 genre presets follow before `custom`.
+---@type string[]
+local INSTRUMENT_PRESET_CHOICES = {
+  'classic', 'warm', 'bright', 'brass', 'keys',
+  'classical_orchestra', 'baroque_chamber', 'romantic_salon',
+  'jazz_combo', 'big_band_swing', 'blues_jump',
+  'funk_soul', 'disco_orchestral', 'gospel_organ_trio',
+  'rock_classic', 'folk_celtic', 'bossa_nova', 'salsa_mambo',
+  'ambient_drone', 'cinematic_epic', 'synthwave_electro',
+  'hiphop_lofi', 'reggae_dub',
+  'custom',
+}
+
+--- Ordered instrument preset choices for bundled starting styles.
+---@type string[]
+local BUNDLED_PRESET_CHOICES = { 'classic', 'warm', 'bright', 'brass', 'keys' }
+
+--- Bounded number of instrument presets the wizard can start with.
+---@type string[]
+local INSTRUMENT_COUNT_CHOICES = { '1', '2', '3', '4', '5' }
+
+--- Bounded number of named sections the custom wizard can start with.
+---@type string[]
+local SECTION_COUNT_CHOICES = { '1', '2', '3', '4', '5', '6', '7', '8' }
 
 --- Ordered motif styles, from beginner to advanced mini-notation.
 ---@type string[]
@@ -277,14 +580,81 @@ local DEFAULT_CHORDS_VOICE = 'sine'
 ---@type table<string,number>
 local SECTION_GAINS = { chorus = 0.6, outro = 0.7 }
 
+--- Resolve the built-in section slot for a one-based section position.
+---@param index integer One-based section position.
+---@return string Canonical slot name from `SECTIONS`.
+---@private
+local function section_slot(index)
+  return SECTIONS[((index - 1) % #SECTIONS) + 1]
+end
+
+--- Resolve the one-based position of one section inside a section list.
+---@param sections string[]|nil Active section names; defaults to `SECTIONS`.
+---@param section string Section name to locate.
+---@return integer|nil One-based position, or nil when absent.
+---@private
+local function section_position(sections, section)
+  for index, name in ipairs(sections or SECTIONS) do
+    if name == section then
+      return index
+    end
+  end
+  return nil
+end
+
+--- Default name for a section position; repeated cycles get an id from 1.
+---@param index integer One-based section position.
+---@return string Built-in slot name, or slot name plus its repeat id.
+---@private
+local function default_section_name(index)
+  local slot = section_slot(index)
+  if index <= #SECTIONS then
+    return slot
+  end
+  return slot .. tostring(math.floor((index - 1) / #SECTIONS))
+end
+
+--- Resolve the wizard's ordered section names, including empty-input defaults.
+---@param answers table Collected answers.
+---@return string[] Active section names in order.
+---@private
+local function answer_sections(answers)
+  local count = tonumber(answers.section_count) or #SECTIONS
+  local out = {}
+  for index = 1, count do
+    local name = answers['section_name_' .. index]
+    out[index] = (type(name) == 'string' and name ~= '')
+      and name or default_section_name(index)
+  end
+  return out
+end
+
+--- Ordered optional layer names.
+---@type string[]
+local LAYER_NAMES = { 'drums', 'bass', 'synth', 'counter', 'chords' }
+
+--- Check that a user-supplied section name is a safe unique identifier.
+---@param name string Candidate section name.
+---@return boolean True when the name is bounded and not reserved.
+---@private
+local function valid_section_name(name)
+  return type(name) == 'string' and #name >= 1 and #name <= 24
+    and name:match('^[A-Za-z_][A-Za-z0-9_]*$') ~= nil
+    and not vim.tbl_contains(LAYER_NAMES, name)
+    and not vim.tbl_contains({ 'SCALE', 'BPM', 'BEATS' }, name)
+end
+
 --- Build the canonical lead expression for one section.
----@param section string Section name from `SECTIONS`.
+---@param section string Section name.
+---@param sections string[]|nil Active section names for positional gain lookup.
 ---@return string Lead expression binding that section's motif and voice.
 ---@private
-local function section_lead(section)
+local function section_lead(section, sections)
   local lead = 'n(' .. section .. 'Notes).scale(SCALE).sound('
     .. section .. 'Voice)'
-  local gain = SECTION_GAINS[section]
+  local index = section_position(sections, section)
+  local slot = index and section_slot(index) or section
+  local gain = SECTION_GAINS[slot]
   if gain then
     lead = lead .. '.gain(' .. gain .. ')'
   end
@@ -297,10 +667,6 @@ local DEFAULT_LAYERS = {
   drums = false, bass = false, synth = false, counter = false,
   chords = false,
 }
-
---- Ordered optional layer names.
----@type string[]
-local LAYER_NAMES = { 'drums', 'bass', 'synth', 'counter', 'chords' }
 
 --- Prompt choices for beats per cycle (4 = common 4/4 time).
 ---@type string[]
@@ -459,7 +825,58 @@ function M.defaults()
     style = 'custom', density = 'custom', hints = false, swing = false,
     cycles = cycles, instruments = instruments, layers = layers,
     layer_patterns = layer_patterns, layer_voices = {}, mixer = 'studio',
+    sections = { unpack(SECTIONS) },
   }
+end
+
+--- Derive the on-demand network requirement for one instrument preset.
+---
+--- A preset is network-dependent when any of its section leads or layer voices
+--- resolves through the generated GM voice catalogue. Offline built-in synths
+--- return false; unknown preset names return nil.
+---@param name string Instrument preset id.
+---@return boolean|nil True when a GM voice is used, false for offline-only,
+---   or nil when the preset is unknown.
+function M.preset_network_required(name)
+  local preset = type(name) == 'string' and INSTRUMENT_PRESETS[name] or nil
+  if not preset then
+    return nil
+  end
+  for _, voice in pairs(preset.instruments) do
+    if gm_voices.network_required(voice) then
+      return true
+    end
+  end
+  for _, voice in pairs(preset.layer_voices) do
+    if gm_voices.network_required(voice) then
+      return true
+    end
+  end
+  return false
+end
+
+--- Expose the bounded instrument preset catalogue with derived metadata.
+---
+--- Returns copies so callers cannot mutate the generator tables. Every entry
+--- carries `id`, `title`, `tags`, `network_required`, `instruments` and
+--- `layer_voices`; the five bundled anchors appear first.
+---@return table[] Ordered instrument preset metadata records.
+function M.instrument_presets()
+  local out = {}
+  for _, id in ipairs(INSTRUMENT_PRESET_CHOICES) do
+    local preset = INSTRUMENT_PRESETS[id]
+    if preset then
+      out[#out + 1] = {
+        id = id,
+        title = preset.title or id,
+        tags = { unpack(preset.tags or {}) },
+        network_required = M.preset_network_required(id),
+        instruments = vim.deepcopy(preset.instruments),
+        layer_voices = vim.deepcopy(preset.layer_voices),
+      }
+    end
+  end
+  return out
 end
 
 --- Expose bounded option vocabularies for UI and tests.
@@ -469,6 +886,7 @@ function M.options()
     roots = { unpack(ROOTS) },
     modes = { unpack(MODES) },
     instruments = { unpack(INSTRUMENTS) },
+    instrument_presets = { unpack(INSTRUMENT_PRESET_CHOICES) },
     motif_styles = { unpack(MOTIF_STYLES) },
     motif_arcs = { 'flat', 'progressive', 'climax' },
     arcs = { unpack(ARCS) },
@@ -478,7 +896,7 @@ function M.options()
     layer_choices = { unpack(LAYER_CHOICES) },
     mixers = { unpack(MIXER_CHOICES) },
     beats_choices = { unpack(BEATS_CHOICES) },
-    sections = { unpack(SECTIONS) },
+    sections = { unpack(SECTIONS) }, max_sections = MAX_SECTIONS,
     min_bpm = MIN_BPM, max_bpm = MAX_BPM,
     min_beats = MIN_BEATS, max_beats = MAX_BEATS,
     min_cycles = 1, max_cycles = MAX_CYCLES,
@@ -500,6 +918,52 @@ function M.layers_for_density(density)
   return layers
 end
 
+--- Copy a bounded voice map so presets never share mutable tables.
+---@param map table<string,string>|nil Section or layer voice map.
+---@return table<string,string> Fresh copy of the map.
+---@private
+local function copy_voice_map(map)
+  local out = {}
+  for name, voice in pairs(map or {}) do
+    out[name] = voice
+  end
+  return out
+end
+
+--- Assign chosen presets to successive sections and merge their layer voices.
+---
+--- Preset `i` supplies the lead voice for section `i`, cycling when fewer
+--- presets are chosen than sections; layer voices merge in order so later
+--- presets override earlier ones. Empty input yields empty voice maps.
+---@param chosen string[] Ordered allow-listed preset names.
+---@param sections string[] Active section names in order.
+---@return table<string,string> Lead voice per section.
+---@return table<string,string> Merged layer voices.
+---@private
+local function voices_for_presets(chosen, sections)
+  local instruments, layer_voices = {}, {}
+  local count = #chosen
+  if count == 0 then
+    return instruments, layer_voices
+  end
+  for index = 1, #sections do
+    local section = sections[index]
+    local preset = INSTRUMENT_PRESETS[chosen[((index - 1) % count) + 1]]
+    if preset then
+      instruments[section] = preset.instruments[section_slot(index)]
+    end
+  end
+  for _, name in ipairs(chosen) do
+    local preset = INSTRUMENT_PRESETS[name]
+    if preset then
+      for layer, voice in pairs(preset.layer_voices) do
+        layer_voices[layer] = voice
+      end
+    end
+  end
+  return instruments, layer_voices
+end
+
 --- Validate and normalize generator options without mutating the input.
 ---@param opts table|nil Generator options; `nil` uses `M.defaults()`.
 ---@return table|nil Normalized options, or nil on an invalid option.
@@ -517,6 +981,7 @@ function M.normalize_opts(opts)
     motifs = true, motif_arc = true, arc = true, style = true, density = true,
     cycles = true, instruments = true, layers = true, layer_patterns = true,
     layer_voices = true, hints = true, swing = true, mixer = true,
+    sections = true,
   }
   for key in pairs(opts) do
     if not allowed[key] then
@@ -524,6 +989,31 @@ function M.normalize_opts(opts)
     end
   end
   local result = defaults
+  if opts.sections ~= nil then
+    if type(opts.sections) ~= 'table' or #opts.sections < 1
+        or #opts.sections > MAX_SECTIONS then
+      return nil, fail('invalid_options',
+        'sections must have 1 to ' .. MAX_SECTIONS .. ' names')
+    end
+    local seen = {}
+    for _, name in ipairs(opts.sections) do
+      if not valid_section_name(name) or seen[name] then
+        return nil, fail('invalid_options', 'invalid or duplicate section name')
+      end
+      seen[name] = true
+    end
+    result.sections = {}
+    for index, name in ipairs(opts.sections) do
+      result.sections[index] = name
+    end
+    result.cycles = {}
+    result.instruments = {}
+    for index, name in ipairs(result.sections) do
+      local slot = section_slot(index)
+      result.cycles[index] = CYCLES[((index - 1) % #CYCLES) + 1]
+      result.instruments[name] = DEFAULT_INSTRUMENTS[slot]
+    end
+  end
   result.style = opts.style == nil and defaults.style or opts.style
   if not vim.tbl_contains(STYLES, result.style) then
     return nil, fail('invalid_options', 'unsupported starting style')
@@ -547,7 +1037,11 @@ function M.normalize_opts(opts)
     end
     if preset.instruments then
       for name, instrument in pairs(preset.instruments) do
-        result.instruments[name] = instrument
+        local index = section_position(SECTIONS, name)
+        local target = index and result.sections[index] or name
+        if vim.tbl_contains(result.sections, target) then
+          result.instruments[target] = instrument
+        end
       end
     end
     if preset.layer_voices then
@@ -584,7 +1078,8 @@ function M.normalize_opts(opts)
   end
   if type(result.motifs) == 'table' then
     for section, style in pairs(result.motifs) do
-      if not vim.tbl_contains(SECTIONS, section)
+      if not (vim.tbl_contains(result.sections, section)
+          or vim.tbl_contains(SECTIONS, section))
           or not vim.tbl_contains(MOTIF_STYLES, style) then
         return nil, fail('invalid_options', 'unsupported section motif style')
       end
@@ -610,8 +1105,9 @@ function M.normalize_opts(opts)
     return nil, fail('invalid_options', 'beats per cycle must be an integer from 1 to 8')
   end
   if opts.cycles ~= nil then
-    if type(opts.cycles) ~= 'table' or #opts.cycles ~= #SECTIONS then
-      return nil, fail('invalid_options', 'section cycles must have four values')
+    if type(opts.cycles) ~= 'table' or #opts.cycles ~= #result.sections then
+      return nil, fail('invalid_options',
+        'section cycles must have ' .. #result.sections .. ' values')
     end
     for index, count in ipairs(opts.cycles) do
       if type(count) ~= 'number' or count % 1 ~= 0
@@ -626,11 +1122,13 @@ function M.normalize_opts(opts)
       return nil, fail('invalid_options', 'instruments must be a table')
     end
     for section, instrument in pairs(opts.instruments) do
-      if not vim.tbl_contains(SECTIONS, section)
+      local index = section_position(SECTIONS, section)
+      local target = index and result.sections[index] or section
+      if not vim.tbl_contains(result.sections, target)
           or not VOICE_NAMES[instrument] then
         return nil, fail('invalid_options', 'unsupported section instrument')
       end
-      result.instruments[section] = instrument
+      result.instruments[target] = instrument
     end
   end
   if opts.layer_voices ~= nil then
@@ -704,26 +1202,27 @@ end
 
 --- Decide whether one arrangement arc includes a layer in a section.
 ---@param arc string Arrangement arc id.
----@param section string Section name.
+---@param index integer One-based section position.
 ---@param name string Layer name.
 ---@return boolean True when the layer enters in that section.
 ---@private
-local function arc_allows(arc, section, name)
+local function arc_allows(arc, index, name)
   if arc == 'flat' then
     return true
   end
+  local slot = section_slot(index)
   if arc == 'build' then
-    if section == 'intro' then return false end
-    if section == 'verse' then return name == 'bass' end
-    if section == 'outro' then return name == 'synth' end
+    if slot == 'intro' then return false end
+    if slot == 'verse' then return name == 'bass' end
+    if slot == 'outro' then return name == 'synth' end
     return true
   end
   if arc == 'drop' then
-    return section ~= 'outro' or name == 'synth'
+    return slot ~= 'outro' or name == 'synth'
   end
   -- breakdown: drums-only verse, stripped outro
-  if section == 'verse' then return name == 'drums' end
-  if section == 'outro' then return false end
+  if slot == 'verse' then return name == 'drums' end
+  if slot == 'outro' then return false end
   return true
 end
 
@@ -754,7 +1253,9 @@ function M.generate(opts)
     '// @strdl tags: scaffold, ' .. cfg.root .. '-' .. mode_tag .. ', '
       .. cfg.bpm .. 'bpm'
       .. (cfg.style ~= 'custom' and ', ' .. cfg.style or ''),
-    '// @strdl description: Four-section live-coding starting point.',
+    '// @strdl description: '
+      .. (#cfg.sections == 4 and 'Four' or tostring(#cfg.sections))
+      .. '-section live-coding starting point.',
     'const SCALE = "' .. scale .. '"',
     'const BPM = ' .. cfg.bpm,
     'const BEATS = ' .. cfg.beats_per_cycle,
@@ -765,23 +1266,24 @@ function M.generate(opts)
   if cfg.hints then
     lines[#lines + 1] = HINT_LINE
   end
-  for _, section in ipairs(SECTIONS) do
-    local style = motif_map[section]
+  for index, section in ipairs(cfg.sections) do
+    local slot = section_slot(index)
+    local style = motif_map[section] or motif_map[slot]
       or (type(cfg.motifs) == 'string' and cfg.motifs or 'simple')
     lines[#lines + 1] = 'const ' .. section .. 'Notes = "'
-      .. MOTIF_PRESETS[style][section] .. '"'
+      .. MOTIF_PRESETS[style][slot] .. '"'
   end
   lines[#lines + 1] = ''
   lines[#lines + 1] = GROUP_HEADINGS[2]
-  for _, section in ipairs(SECTIONS) do
+  for _, section in ipairs(cfg.sections) do
     lines[#lines + 1] = 'const ' .. section .. 'Voice = "' .. cfg.instruments[section] .. '"'
   end
   local masks = {}
   local used = {}
-  for index, section in ipairs(SECTIONS) do
+  for index, _section in ipairs(cfg.sections) do
     masks[index] = {}
     for _, name in ipairs(LAYER_NAMES) do
-      if cfg.layers[name] and arc_allows(cfg.arc, section, name) then
+      if cfg.layers[name] and arc_allows(cfg.arc, index, name) then
         masks[index][name] = true
         used[name] = true
       end
@@ -850,8 +1352,8 @@ function M.generate(opts)
   end
   lines[#lines + 1] = ''
   lines[#lines + 1] = GROUP_HEADINGS[4]
-  for index, section in ipairs(SECTIONS) do
-    local lead = section_lead(section) .. swing
+  for index, section in ipairs(cfg.sections) do
+    local lead = section_lead(section, cfg.sections) .. swing
     local section_layers = {}
     for _, name in ipairs(LAYER_NAMES) do
       if masks[index][name] then
@@ -873,9 +1375,9 @@ function M.generate(opts)
   lines[#lines + 1] = ''
   local arrange_at = #lines + 1
   lines[#lines + 1] = 'arrange('
-  for index, section in ipairs(SECTIONS) do
+  for index, section in ipairs(cfg.sections) do
     lines[#lines + 1] = '  [' .. cfg.cycles[index] .. ', ' .. section .. ']'
-      .. (index < #SECTIONS and ',' or '')
+      .. (index < #cfg.sections and ',' or '')
   end
   lines[#lines + 1] = ')'
   if cfg.mixer ~= 'off' then
@@ -890,7 +1392,7 @@ function M.generate(opts)
     out[#out + 1] = ''
     for row = arrange_at, #lines do
       local line = lines[row]
-      for _, section in ipairs(SECTIONS) do
+      for _, section in ipairs(cfg.sections) do
         local mix_name = generated.mix_names[section]
         if mix_name then
           line = line:gsub('^(%s*%[%s*%d+%s*,%s*)' .. section .. '(%s*%])',
@@ -926,9 +1428,10 @@ end
 ---@param name string Declared binding name.
 ---@param expression string Expression after `=`.
 ---@param enabled_layers table<string,boolean> Layers declared so far.
+---@param sections string[]|nil Active section names for positional lookup.
 ---@return boolean True when the expression matches the bounded grammar.
 ---@private
-local function valid_expression(name, expression, enabled_layers)
+local function valid_expression(name, expression, enabled_layers, sections)
   -- Vetted effect suffixes from strdl.effects are allowed on pattern bindings
   -- only; constants, mini-notation and voice literals stay strictly bounded.
   if name ~= 'SCALE' and name ~= 'BPM' and name ~= 'BEATS'
@@ -959,7 +1462,7 @@ local function valid_expression(name, expression, enabled_layers)
     return swung_variant(expression, 's(drumsNotes)')
   end
   if name == 'bass' then
-    for _, voice in ipairs({ 'sine', 'triangle', 'gm_acoustic_bass' }) do
+    for _, voice in ipairs(BASS_VOICES) do
       local base = 'n(bassNotes).scale(SCALE).transpose(-12)'
         .. '.sound("' .. voice .. '").gain(0.8)'
       if swung_variant(expression, base) then
@@ -982,13 +1485,13 @@ local function valid_expression(name, expression, enabled_layers)
       or expression == base .. SWING_SUFFIX
   end
   local section = name:match('^(%w+)Lead$')
-  if not section or not vim.tbl_contains(SECTIONS, section) then
+  if not section or not section_position(sections, section) then
     section = name:match('^(%w+)$')
   end
-  if not section or not vim.tbl_contains(SECTIONS, section) then
+  if not section or not section_position(sections, section) then
     return false
   end
-  local lead = section_lead(section)
+  local lead = section_lead(section, sections)
   local swung = swung_variant(expression, lead)
   if swung then
     return true
@@ -1072,8 +1575,12 @@ local function valid_mixer_block(lines, index)
       if not valid then return nil end
     else
       local prefix = line:match('^s%("bus"%)%.n%(%d+%)')
-      if not prefix or not valid_suffix(line:sub(#prefix + 1)) then
-        return nil
+      if not prefix then return nil, 'invalid bus line in mixer block' end
+      local suffix = line:sub(#prefix + 1)
+      local orbit = suffix:match('^%.orbit%(%d+%)')
+      if orbit then suffix = suffix:sub(#orbit + 1) end
+      if not valid_suffix(suffix) then
+        return nil, require('strdl.effects').reject_reason(suffix)
       end
     end
     block[#block + 1] = line
@@ -1091,11 +1598,12 @@ end
 ---@param section string Section name being validated.
 ---@param enabled_layers table<string,boolean> Layers declared so far.
 ---@param bindings table|nil Validated declaration blocks for lead variables.
+---@param sections string[]|nil Active section names for positional lookup.
 ---@return number|nil Number of lines in the block, or nil when malformed.
 ---@private
-local function valid_comment_block(lines, index, section, enabled_layers, bindings)
+local function valid_comment_block(lines, index, section, enabled_layers, bindings, sections)
   local cursor = index + 1
-  local lead = section_lead(section)
+  local lead = section_lead(section, sections)
   local accepted = {}
   if type(bindings) == 'table' and bindings[section .. 'Lead'] then
     accepted['  ' .. section .. 'Lead, // lead'] = true
@@ -1151,13 +1659,13 @@ end
 ---
 --- Validates byte/line bounds, three `@strdl` metadata lines, `SCALE`/`BPM`/
 --- `BEATS` constants, `setcpm(BPM/BEATS)`, decoupled motif and voice literals,
---- optional layer bindings, four named section expressions and the `arrange`
---- block. No parser or runtime is used.
+--- optional layer bindings, one to eight named section expressions and the
+--- `arrange` block. No parser or runtime is used.
 ---@param lines string[] Candidate template lines.
 ---@return boolean True when the candidate matches the bounded scaffold shape.
 ---@return table|nil `invalid_template` error with a reason.
 function M.validate(lines)
-  if type(lines) ~= 'table' or #lines < 24 or #lines > MAX_LINES then
+  if type(lines) ~= 'table' or #lines < 12 or #lines > MAX_LINES then
     return false, fail('invalid_template', 'scaffold has an invalid line count')
   end
   local bytes = 0
@@ -1194,6 +1702,33 @@ function M.validate(lines)
   local arrange_at = nil
   local headings_seen = 0
   local hint_seen = false
+  local sections = {}
+  for row, line in ipairs(lines) do
+    if line == 'arrange(' then
+      arrange_at = row
+      break
+    end
+  end
+  if not arrange_at then
+    return false, fail('invalid_template', 'scaffold arrange block is malformed')
+  end
+  for row = arrange_at + 1, #lines do
+    if lines[row] == ')' then
+      break
+    end
+    local name = lines[row]:match('^  %[%d+, (%w+)%],?$')
+    if name then
+      name = name:gsub('Mix%d*$', '')
+    end
+    if not name or not valid_section_name(name) or vim.tbl_contains(sections, name)
+        or #sections >= MAX_SECTIONS then
+      return false, fail('invalid_template', 'scaffold section name is malformed')
+    end
+    sections[#sections + 1] = name
+  end
+  if #sections == 0 then
+    return false, fail('invalid_template', 'scaffold arrange block is malformed')
+  end
   local index = 8
   while index <= #lines do
     local line = lines[index]
@@ -1210,9 +1745,10 @@ function M.validate(lines)
       break
     elseif line:sub(1, #'// @strdl mixer: begin ') == '// @strdl mixer: begin '
         and not mixer_lines then
-      local block = valid_mixer_block(lines, index)
+      local block, block_reason = valid_mixer_block(lines, index)
       if not block then
-        return false, fail('invalid_template', 'scaffold mixer block is malformed')
+        return false, fail('invalid_template',
+          'scaffold mixer block is malformed: ' .. (block_reason or 'invalid line'))
       end
       mixer_lines = block.lines
       mixer_mixes = block.mixes
@@ -1222,8 +1758,9 @@ function M.validate(lines)
       -- instrument separator comment immediately before its layer declarations
     elseif line:match('^const %w+ = stack%($') then
       local section = line:match('^const (%w+) = stack%($')
-      local size = section and vim.tbl_contains(SECTIONS, section)
-        and valid_comment_block(lines, index, section, enabled_layers, bindings)
+      local size = section and section_position(sections, section)
+        and valid_comment_block(lines, index, section, enabled_layers,
+          bindings, sections)
       if not size or bindings[section] then
         return false, fail('invalid_template', 'scaffold declaration '
           .. tostring(index) .. ' is malformed')
@@ -1239,7 +1776,8 @@ function M.validate(lines)
       if not name then
         name, expression = line:match('^let (%w+) = (.+)$')
       end
-      if not name or bindings[name] or not valid_expression(name, expression, enabled_layers) then
+      if not name or bindings[name]
+          or not valid_expression(name, expression, enabled_layers, sections) then
         return false, fail('invalid_template', 'scaffold declaration '
           .. tostring(index) .. ' is malformed')
       end
@@ -1265,10 +1803,10 @@ function M.validate(lines)
     return false, fail('invalid_template', 'scaffold group headings are malformed')
   end
   if not arrange_at or lines[#lines] ~= ')'
-      or #lines - arrange_at + 1 ~= #SECTIONS + 2 then
+      or #lines - arrange_at + 1 ~= #sections + 2 then
     return false, fail('invalid_template', 'scaffold arrange block is malformed')
   end
-  for offset, section in ipairs(SECTIONS) do
+  for offset, section in ipairs(sections) do
     local line = lines[arrange_at + offset]
     local cycles, name
     if line then
@@ -1317,7 +1855,7 @@ function M.validate(lines)
     return true
   end
   local motif_names, voice_names, section_names = {}, {}, {}
-  for _, section in ipairs(SECTIONS) do
+  for _, section in ipairs(sections) do
     motif_names[#motif_names + 1] = section .. 'Notes'
     voice_names[#voice_names + 1] = section .. 'Voice'
     section_names[#section_names + 1] = section
@@ -1453,25 +1991,72 @@ local function parse_numeric_answers(answers)
     end
     cycles[#cycles + 1] = count
   end
-  if #cycles ~= #SECTIONS then
-    return nil, fail('invalid_options', 'enter four section cycle counts')
+  if #cycles ~= #answer_sections(answers) then
+    return nil, fail('invalid_options', 'enter one cycle count per section')
   end
   return { bpm = bpm, beats_per_cycle = beats, cycles = cycles }, nil
 end
 
+--- Append section-count and one name prompt per section to a step list.
+---@param steps table[] Ordered prompt descriptors to extend.
+---@param answers table Collected answers.
+---@return nil Nothing; `steps` is mutated in place.
+---@private
+local function append_section_steps(steps, answers)
+  steps[#steps + 1] = {
+    key = 'section_count', kind = 'select',
+    choices = { unpack(SECTION_COUNT_CHOICES) }, prompt = 'How many sections?',
+  }
+  for index, section in ipairs(answer_sections(answers)) do
+    steps[#steps + 1] = {
+      key = 'section_name_' .. index, kind = 'input',
+      prompt = 'Name for section ' .. index .. ' (blank keeps ' .. section .. ')',
+      default = section,
+    }
+  end
+end
+
 --- Build the ordered prompt descriptors for the interactive setup.
 ---
---- A bundled starting style asks only for style, root, mode and BPM; `custom`
---- asks for density, musical details and per-section instruments.
+--- Both styles ask for a starting style, an instrument-preset count and that
+--- many (or fewer, with `Done`) repeatable preset picks. Both styles then ask
+--- for a section count and one name per section (empty keeps the positional
+--- preset name). A bundled style asks for root, mode and BPM; `custom` asks
+--- for density, musical details, cycles and, with the `custom` instrument
+--- choice, per-section lead voices.
 ---@param answers table Answers collected so far, used to branch prompts.
 ---@return table[] Prompt descriptors with `key`, `kind`, `prompt` and choices/default.
 ---@private
 local function prompt_steps(answers)
+  local bundled = answers.style ~= nil and answers.style ~= 'custom'
+  local chosen = answers.instrument_presets or {}
+  local count = tonumber(answers.instrument_count) or 1
+  local active_slot = #chosen + 1
+  local stopped = answers.instrument_presets_done or answers.instrument_preset == 'custom'
   local steps = {
     { key = 'style', kind = 'select', choices = { unpack(STYLES) },
       prompt = 'Starting style' },
+    { key = 'instrument_count', kind = 'select',
+      choices = { unpack(INSTRUMENT_COUNT_CHOICES) },
+      prompt = 'How many instrument presets?' },
   }
-  if answers.style and answers.style ~= 'custom' then
+  local pick_choices = bundled and { unpack(BUNDLED_PRESET_CHOICES) }
+    or { unpack(INSTRUMENT_PRESET_CHOICES) }
+  if #chosen > 0 then
+    pick_choices[#pick_choices + 1] = 'Done'
+  end
+  for slot = 1, count do
+    local key = 'instrument_pick_' .. slot
+    if stopped or slot ~= active_slot then
+      steps[#steps + 1] = { key = key, kind = 'skip' }
+    else
+      steps[#steps + 1] = {
+        key = key, kind = 'select', choices = pick_choices,
+        prompt = 'Instrument preset (' .. slot .. '/' .. count .. ')',
+      }
+    end
+  end
+  if bundled then
     steps[#steps + 1] = {
       key = 'root', kind = 'select', choices = { unpack(ROOTS) }, prompt = 'Root note',
     }
@@ -1485,6 +2070,7 @@ local function prompt_steps(answers)
       key = 'bpm', kind = 'input', prompt = 'Tempo (BPM 40-240)',
       default = tostring(preset_bpm),
     }
+    append_section_steps(steps, answers)
     return steps
   end
   steps[#steps + 1] = {
@@ -1513,15 +2099,25 @@ local function prompt_steps(answers)
     key = 'beats_per_cycle', kind = 'select', choices = { unpack(BEATS_CHOICES) },
     prompt = 'Beats per cycle (4 = 4/4)',
   }
+  append_section_steps(steps, answers)
+  local sections = answer_sections(answers)
+  local default_cycles = {}
+  for index in ipairs(sections) do
+    default_cycles[index] = tostring(CYCLES[((index - 1) % #CYCLES) + 1])
+  end
   steps[#steps + 1] = {
     key = 'cycles', kind = 'input',
-    prompt = 'Section cycles (intro verse chorus outro)', default = '4 8 8 4',
+    prompt = 'Section cycles (' .. table.concat(sections, ' ') .. ')',
+    default = table.concat(default_cycles, ' '),
   }
-  for _, section in ipairs(SECTIONS) do
-    steps[#steps + 1] = {
-      key = 'instrument_' .. section, kind = 'select',
-      choices = { unpack(INSTRUMENTS) }, prompt = 'Lead instrument for ' .. section,
-    }
+  if answers.instrument_preset == 'custom' then
+    for _, section in ipairs(sections) do
+      steps[#steps + 1] = {
+        key = 'instrument_' .. section, kind = 'select',
+        choices = { unpack(INSTRUMENTS) },
+        prompt = 'Lead instrument for ' .. section,
+      }
+    end
   end
   if answers.density == nil or answers.density == 'custom' then
     steps[#steps + 1] = {
@@ -2009,7 +2605,15 @@ end
 ---@return table|nil Provisional options for `M.generate`.
 ---@private
 local function provisional_options(step_key, choice, answers)
-  local opts = { style = answers.style or 'custom' }
+  local sections = answer_sections(answers)
+  if step_key and step_key:match('^section_name_')
+      and type(choice) == 'string' and choice ~= '' then
+    local slot = tonumber(step_key:sub(14))
+    if slot and slot >= 1 and slot <= #sections then
+      sections[slot] = choice
+    end
+  end
+  local opts = { style = answers.style or 'custom', sections = sections }
   if opts.style == 'custom' then
     opts.root = answers.root
     opts.mode = answers.mode
@@ -2022,7 +2626,7 @@ local function provisional_options(step_key, choice, answers)
     opts.bpm = tonumber(answers.bpm)
     opts.beats_per_cycle = tonumber(answers.beats_per_cycle)
     local instruments = {}
-    for _, section in ipairs(SECTIONS) do
+    for _, section in ipairs(sections) do
       instruments[section] = answers['instrument_' .. section]
     end
     opts.instruments = instruments
@@ -2035,6 +2639,16 @@ local function provisional_options(step_key, choice, answers)
     if answers.harmony == 'chords' and opts.layers then
       opts.layers.chords = true
     end
+  end
+  local chosen = {}
+  for _, name in ipairs(answers.instrument_presets or {}) do
+    chosen[#chosen + 1] = name
+  end
+  if step_key and step_key:match('^instrument_pick_') and INSTRUMENT_PRESETS[choice] then
+    chosen[#chosen + 1] = choice
+  end
+  if #chosen > 0 then
+    opts.instruments, opts.layer_voices = voices_for_presets(chosen, sections)
   end
   if choice == nil then
     return opts
@@ -2067,6 +2681,9 @@ local function provisional_options(step_key, choice, answers)
     opts.hints = (choice == 'on')
   elseif step_key == 'layers' and LAYER_MAP[choice] then
     opts.layers = LAYER_MAP[choice]
+  elseif step_key and step_key:match('^instrument_pick_')
+      or step_key == 'instrument_count' then
+    -- Collected preset voices were applied above.
   elseif step_key:match('^instrument_') then
     opts.instruments = opts.instruments or {}
     opts.instruments[step_key:sub(12)] = choice
@@ -2075,7 +2692,7 @@ local function provisional_options(step_key, choice, answers)
     for token in tostring(choice):gmatch('%S+') do
       cycles[#cycles + 1] = tonumber(token)
     end
-    if #cycles == #SECTIONS then
+    if #cycles == #sections then
       opts.cycles = cycles
     end
   end
@@ -2107,9 +2724,13 @@ end
 
 --- Run the Neovim-prompted song setup wizard for one Strudel buffer.
 ---
---- In `create` mode (default) collects root, mode, motif style, tempo, beats
---- per cycle, section lengths, per-section instruments and optional layers,
---- then offers a confirm prompt before calling `M.apply`. In `retune` mode
+--- In `create` mode (default) collects starting style, an instrument-preset
+--- count and that many repeatable preset picks (assigned to successive
+--- sections), then root, mode, motif style, tempo, beats per cycle, section
+--- a section count and names, and optional per-section instruments and
+--- layers in `custom` mode, before offering a confirm prompt and calling
+--- `M.apply`.
+--- In `retune` mode
 --- prompts only for root, mode, tempo and beats per cycle, then calls
 --- `M.retune` to update constants in place. Cancellation or invalid numeric
 --- input never mutates the buffer and never changes config. `ui` is injectable
@@ -2145,11 +2766,6 @@ function M.configure(bufnr, ui, done, mode)
   local picker = require('strdl.scaffold_picker')
   local answers = {}
   local active_step_key = 'style'
-  local clear_prompt = type(prompt_ui.clear) == 'function'
-    and prompt_ui.clear or function()
-      vim.cmd('messages clear')
-      vim.cmd('echo ""')
-    end
   if type(prompt_ui.select) ~= 'function' then
     prompt_ui.select = function(choices, opts, callback)
       local items = {}
@@ -2194,9 +2810,6 @@ function M.configure(bufnr, ui, done, mode)
   ---@param index integer One-based prompt index.
   ---@return nil Nothing; drives the prompt callbacks.
   local function next_step(index)
-    -- Clear the previous option list / input line before showing the next
-    -- prompt so stale choices do not pile up in Neovim's command area.
-    clear_prompt()
     local steps = steps_for()
     if index > #steps then
       if wizard_mode == 'retune' then
@@ -2250,14 +2863,19 @@ function M.configure(bufnr, ui, done, mode)
         finish(nil, numeric_err)
         return
       end
+      local sections = answer_sections(answers)
       local instruments = {}
-      for _, section in ipairs(SECTIONS) do
+      for _, section in ipairs(sections) do
         instruments[section] = answers['instrument_' .. section]
       end
       local options = {
         root = answers.root, mode = answers.mode, style = answers.style,
-        bpm = numeric.bpm,
+        bpm = numeric.bpm, sections = sections,
       }
+      local chosen = answers.instrument_presets or {}
+      if #chosen > 0 then
+        options.instruments, options.layer_voices = voices_for_presets(chosen, sections)
+      end
       if not bundled then
         if MOTIF_ARCS[answers.motifs] then
           options.motif_arc = answers.motifs
@@ -2268,7 +2886,9 @@ function M.configure(bufnr, ui, done, mode)
         options.density = answers.density
         options.beats_per_cycle = numeric.beats_per_cycle
         options.cycles = numeric.cycles
-        options.instruments = instruments
+        if answers.instrument_preset == 'custom' then
+          options.instruments = instruments
+        end
         options.hints = answers.hints == 'on'
         options.layers = answers.layers and LAYER_MAP[answers.layers]
           or M.layers_for_density(answers.density) or {}
@@ -2282,14 +2902,19 @@ function M.configure(bufnr, ui, done, mode)
         finish(nil, gen_err)
         return
       end
+      local preset_label = #chosen > 0 and table.concat(chosen, ' + ')
+        or tostring(answers.instrument_preset)
       local label
       if bundled then
         label = answers.style .. ' in ' .. answers.root:upper() .. ':'
-          .. answers.mode .. ' at ' .. numeric.bpm .. ' BPM'
+          .. answers.mode .. ' with ' .. preset_label
+          .. ' instruments at ' .. numeric.bpm .. ' BPM'
       else
         label = answers.root:upper() .. ':' .. answers.mode .. ' ('
-          .. answers.motifs .. ', ' .. answers.arc .. ') at ' .. numeric.bpm
-          .. ' BPM, ' .. numeric.beats_per_cycle .. ' beats/cycle, layers: '
+          .. answers.motifs .. ', ' .. answers.arc .. ') with '
+          .. preset_label .. ' instruments at '
+          .. numeric.bpm .. ' BPM, ' .. numeric.beats_per_cycle
+          .. ' beats/cycle, layers: '
           .. tostring(answers.layers or answers.density)
       end
       local close_preview = type(prompt_ui.preview) == 'function'
@@ -2310,16 +2935,64 @@ function M.configure(bufnr, ui, done, mode)
       return
     end
     local step = steps[index]
+    if step.kind == 'skip' then
+      next_step(index + 1)
+      return
+    end
     --- Handle one answered prompt and continue or cancel.
     ---@param answer string|nil User answer; nil cancels the flow.
     ---@return nil Nothing; drives the prompt callbacks.
     local function on_answer(answer)
-      if answer == nil or answer == '' then
+      if answer == nil then
         report('scaffold wizard cancelled', 'info')
         finish(nil, fail('cancelled', 'scaffold wizard cancelled'))
         return
       end
-      answers[step.key] = answer
+      local slot = step.key:match('^section_name_(%d+)$')
+      if slot then
+        local name = vim.trim(answer)
+        if name == '' then
+          answers[step.key] = default_section_name(tonumber(slot))
+          next_step(index + 1)
+          return
+        end
+        local earlier = {}
+        for other = 1, tonumber(slot) - 1 do
+          earlier['section_name_' .. other] = true
+        end
+        local duplicate = false
+        for key in pairs(answers) do
+          if earlier[key] and answers[key] == name then
+            duplicate = true
+            break
+          end
+        end
+        if not valid_section_name(name) or duplicate then
+          report('invalid or duplicate section name: ' .. name, 'warn')
+          next_step(index)
+          return
+        end
+        answers[step.key] = name
+        next_step(index + 1)
+        return
+      end
+      if answer == '' then
+        report('scaffold wizard cancelled', 'info')
+        finish(nil, fail('cancelled', 'scaffold wizard cancelled'))
+        return
+      end
+      if step.key:match('^instrument_pick_') then
+        if answer == 'Done' then
+          answers.instrument_presets_done = true
+        elseif answer == 'custom' then
+          answers.instrument_preset = 'custom'
+        else
+          answers.instrument_presets = answers.instrument_presets or {}
+          answers.instrument_presets[#answers.instrument_presets + 1] = answer
+        end
+      else
+        answers[step.key] = answer
+      end
       next_step(index + 1)
     end
     active_step_key = step.key

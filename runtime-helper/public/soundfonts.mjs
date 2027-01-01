@@ -94,6 +94,30 @@ export const GM_FONTS = Object.freeze({
   gm_bassoon: ['0700_Aspirin_sf2_file', '0700_FluidR3_GM_sf2_file'],
 });
 
+/**
+ * Ranked Wave 2 audition candidates, mapped to the first bank that passed the
+ * opt-in `make real-gm-fonts` HTTP and MIDI zone probe (C2-E4 and F3-A4).
+ *
+ * These names are NOT part of `GM_FONTS` and are registered only when an
+ * operator explicitly opts in with `STRDL_WAVE2_AUDITION=1` for a listening
+ * session. Promotion into `GM_FONTS` requires provenance review and human
+ * listening verdicts (ADR-0104, R-154).
+ *
+ * @type {Readonly<Record<string, string[]>>}
+ */
+export const WAVE2_CANDIDATES = Object.freeze({
+  gm_electric_bass_finger: ['0330_JCLive_sf2_file'],
+  gm_drawbar_organ: ['0160_JCLive_sf2_file'],
+  gm_overdriven_guitar: ['0290_JCLive_sf2_file'],
+  gm_alto_sax: ['0650_JCLive_sf2_file'],
+  gm_vibraphone: ['0110_JCLive_sf2_file'],
+  gm_clavinet: ['0070_JCLive_sf2_file'],
+  gm_pad_warm: ['0890_JCLive_sf2_file'],
+  gm_choir_aahs: ['0520_JCLive_sf2_file'],
+  gm_acoustic_guitar_steel: ['0250_JCLive_sf2_file'],
+  gm_tuba: ['0580_JCLive_sf2_file'],
+});
+
 /** @type {Map<string, Promise<FontPreset>>} */
 const fontCache = new Map();
 /** @type {Map<string, Promise<SoundfontPitch>>} */
@@ -170,11 +194,13 @@ async function fontPitch(name, midi, context) {
  * buffers are cached and fetched only when a note triggers them.
  *
  * @param {StrudelWeb} web - The `@strudel/web` namespace exports.
+ * @param {Record<string, string[]>} [extraFonts={}] - Optional audition-only
+ *   names registered alongside the audited `GM_FONTS` catalogue.
  * @returns {void} Nothing; registers sounds as a side effect.
  */
-export function registerGmSoundfonts(web) {
+export function registerGmSoundfonts(web, extraFonts = {}) {
   if (!web || typeof web.registerSound !== 'function') return;
-  for (const [name, fonts] of Object.entries(GM_FONTS)) {
+  for (const [name, fonts] of Object.entries({ ...GM_FONTS, ...extraFonts })) {
     web.registerSound(name, async (time, value, onended) => {
       const noteValue = /** @type {{note?: string|number, freq?: number, n?: number, duration: number, attack?: number, decay?: number, sustain?: number, release?: number}} */ (value);
       const midi = typeof noteValue.note === 'number' ? noteValue.note

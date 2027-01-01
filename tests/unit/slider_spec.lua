@@ -503,8 +503,7 @@ test.run('mixer bus sliders use dedicated effect colours', function()
   test.ok(#found > 0, 'mixer exposes slider controls')
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local buses = mixer.bus_effects(lines)
-  test.eq(buses[1], 'dub', 'bus 1 resolves dub')
-  test.eq(buses[2], 'space', 'bus 2 resolves space')
+  test.eq(buses[1], 'studio', 'bus 1 resolves studio')
   local grouped = slider_highlights(bufnr)
   local bus_bars, send_bars, dry_bars = 0, 0, 0
   for row, line in ipairs(lines) do
@@ -529,28 +528,28 @@ test.run('mixer bus sliders use dedicated effect colours', function()
       dry_bars = dry_bars + 1
     end
   end
-  test.eq(bus_bars, 6, 'two bus chains render three dub and three space bars')
-  test.eq(send_bars, 8, 'eight send stems are coloured by their bus')
+  test.eq(bus_bars, 3, 'one studio bus chain renders three slider bars')
+  test.eq(send_bars, 4, 'four send stems are coloured by their bus')
   test.ok(dry_bars > 0, 'dry stems are rendered with the warm colour')
 
   local added, add_err = mixer.add_bus(bufnr, 'warm')
   test.eq(add_err, nil, 'added warm bus applies')
-  test.eq(added.bus_id, 3, 'warm occupies bus 3')
+  test.eq(added.bus_id, 2, 'warm occupies bus 2')
   slider.refresh(bufnr)
   lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   buses = mixer.bus_effects(lines)
-  test.eq(buses[3], 'warm', 'bus 3 resolves warm')
+  test.eq(buses[2], 'warm', 'bus 2 resolves warm')
   grouped = slider_highlights(bufnr)
   local warm_chain, warm_sends = 0, 0
   for row, line in ipairs(lines) do
     local groups = grouped[row - 1] or {}
-    if line:match('^s%("bus"%)%.n%(3%)') then
+    if line:match('^s%("bus"%)%.n%(2%)') then
       for _, group in ipairs(groups) do
         test.eq(group, 'StrdlSliderWarm', 'warm bus chain uses StrdlSliderWarm')
       end
       warm_chain = warm_chain + #groups
     end
-    if line:match('^%s*%w+%.bus%(3%)%.busgain%(') then
+    if line:match('^%s*%w+%.bus%(2%)%.busgain%(') then
       test.eq(groups[1], 'StrdlSliderWarm', 'warm send stem uses StrdlSliderWarm')
       warm_sends = warm_sends + 1
     end
@@ -560,20 +559,20 @@ test.run('mixer bus sliders use dedicated effect colours', function()
 
   local added_tape, tape_err = mixer.add_bus(bufnr, 'tape')
   test.eq(tape_err, nil, 'added tape bus applies')
-  test.eq(added_tape.bus_id, 4, 'tape occupies bus 4')
+  test.eq(added_tape.bus_id, 3, 'tape occupies bus 3')
   slider.refresh(bufnr)
   lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   grouped = slider_highlights(bufnr)
   local tape_chain, tape_sends = 0, 0
   for row, line in ipairs(lines) do
     local groups = grouped[row - 1] or {}
-    if line:match('^s%("bus"%)%.n%(4%)') then
+    if line:match('^s%("bus"%)%.n%(3%)') then
       for _, group in ipairs(groups) do
         test.eq(group, 'StrdlSliderTape', 'tape bus chain uses StrdlSliderTape')
       end
       tape_chain = tape_chain + #groups
     end
-    if line:match('^%s*%w+%.bus%(4%)%.busgain%(') then
+    if line:match('^%s*%w+%.bus%(3%)%.busgain%(') then
       test.eq(groups[1], 'StrdlSliderTape', 'tape send stem uses StrdlSliderTape')
       tape_sends = tape_sends + 1
     end
@@ -587,7 +586,7 @@ test.run('mixer bus sliders use dedicated effect colours', function()
   for _, descriptor in ipairs(slider.refresh(bufnr)) do
     if descriptor.effect == 'lpf' and descriptor.row > 0 then
       local line = lines[descriptor.row + 1] or ''
-      if line:find('s%("bus"%)%.n%(3%)', 1, false) then
+      if line:find('s%("bus"%)%.n%(2%)', 1, false) then
         warm_bus = descriptor
         break
       end
@@ -679,7 +678,7 @@ test.run('bus chains append their effect name after the last slider widget', fun
       checked = checked + 1
     end
   end
-  test.eq(checked, 2, 'both studio bus chains are labelled')
+  test.eq(checked, 1, 'the studio bus chain is labelled')
   local chain_slider
   for _, descriptor in ipairs(found) do
     if lines[descriptor.row + 1]:find('^s%("bus"%)%.n%(1%)', 1, false) then
@@ -687,10 +686,10 @@ test.run('bus chains append their effect name after the last slider widget', fun
       break
     end
   end
-  test.ok(chain_slider ~= nil, 'dub chain slider is tracked')
+  test.ok(chain_slider ~= nil, 'studio chain slider is tracked')
   test.eq(slider.set_value(bufnr, chain_slider.id, 0.2), true,
     'live update on the bus chain succeeds')
-  test.eq(trailing_effect(bufnr, chain_slider.row)[1], ' dub',
+  test.eq(trailing_effect(bufnr, chain_slider.row)[1], ' studio',
     'live update keeps the effect label at the end of the virtual row')
   local _, off_err = mixer.apply(bufnr, 'off')
   test.eq(off_err, nil, 'mixer off succeeds')
@@ -775,6 +774,71 @@ test.run('slider detection tracks a full sixteen-bus default-slider mixer', func
   test.eq(#found, expected, 'every slider call gets a live bar')
   test.eq(slider.set_value(bufnr, found[40].id, 0.5), true,
     'a slider past index 32 accepts live updates')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Persistent slider-id extmarks bind semantic parameter slots and survive
+--- offset shifts, carrying live values for mixer memory and future presets.
+test.run('persistent slider ids bind slots and survive offset shifts', function()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local lines = {
+    'const intro = note("c4").gain(slider(0.5, 0, 1, 0.05))',
+    'const verse = note("e4").gain(slider(0.7, 0, 1, 0.05))',
+  }
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+  local intro_col = lines[1]:find('0.5', 1, true) - 1
+  local verse_col = lines[2]:find('0.7', 1, true) - 1
+  local ids = slider.bind_slots(bufnr, {
+    { row = 0, col = intro_col, key = 'dry:intro:1' },
+    { row = 1, col = verse_col, key = 'dry:verse:1' },
+  })
+  local intro_id, verse_id = ids['dry:intro:1'], ids['dry:verse:1']
+  test.ok(type(intro_id) == 'string' and intro_id:find('^strdl_slider_') ~= nil,
+    'intro slot receives a stable string id')
+  test.ok(type(verse_id) == 'string' and verse_id ~= intro_id,
+    'verse slot receives a distinct stable id')
+  local found = slider.refresh(bufnr)
+  test.eq(#found, 2, 'both slider calls render bars')
+  test.eq(slider.stable_ids(bufnr)[found[1].id], intro_id,
+    'first descriptor maps to the intro stable id')
+  test.eq(slider.stable_ids(bufnr)[found[2].id], verse_id,
+    'second descriptor maps to the verse stable id')
+  test.eq(slider.set_value(bufnr, found[1].id, 0.25), true,
+    'intro slider is tuned')
+  test.ok(math.abs(slider.stable_values(bufnr)[intro_id] - 0.25) < 1e-9,
+    'live value is readable by stable id')
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, { '-- one', '-- two', '-- three' })
+  local shifted = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local rebound = slider.bind_slots(bufnr, {
+    { row = 3, col = shifted[4]:find('0.5', 1, true) - 1, key = 'dry:intro:1' },
+    { row = 4, col = shifted[5]:find('0.7', 1, true) - 1, key = 'dry:verse:1' },
+  })
+  test.eq(rebound['dry:intro:1'], intro_id, 'intro id survives offset shift')
+  test.eq(rebound['dry:verse:1'], verse_id, 'verse id survives offset shift')
+  local shifted_found = slider.refresh(bufnr)
+  test.eq(slider.stable_ids(bufnr)[shifted_found[1].id], intro_id,
+    'shifted descriptor keeps its stable id')
+  test.ok(math.abs(slider.stable_values(bufnr)[intro_id] - 0.25) < 1e-9,
+    'tuned value survives the offset shift')
+
+  local pruned = slider.bind_slots(bufnr, {
+    { row = 3, col = shifted[4]:find('0.5', 1, true) - 1, key = 'dry:intro:1' },
+  })
+  test.eq(pruned['dry:verse:1'], nil, 'absent slot is pruned')
+  test.eq(pruned['dry:intro:1'], intro_id, 'remaining slot keeps its id')
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr,
+    vim.api.nvim_create_namespace('strdl_slider_ids'), 0, -1, {})
+  test.eq(#marks, 1, 'only one persistent id extmark remains')
+  test.eq(slider.restore_stable_values(bufnr, { [intro_id] = 0.4 }), 1,
+    'one slider is restored by stable id')
+  test.ok(math.abs(slider.stable_values(bufnr)[intro_id] - 0.4) < 1e-9,
+    'restored value is visible by stable id')
+  slider.clear_ids(bufnr)
+  test.eq(next(slider.stable_ids(bufnr)), nil, 'clear_ids removes stable mappings')
+  test.eq(#vim.api.nvim_buf_get_extmarks(bufnr,
+    vim.api.nvim_create_namespace('strdl_slider_ids'), 0, -1, {}), 0,
+    'clear_ids removes persistent extmarks')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 

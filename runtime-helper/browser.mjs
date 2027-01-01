@@ -403,6 +403,7 @@ export async function createBrowser(options = {}) {
       if (options.sample_maps === false) query.set('sample_maps', '0');
       if (options.feed_strudel === true) query.set('feed_strudel', '1');
       if (options.websocket === true) query.set('websocket', '1');
+      if (process.env.STRDL_WAVE2_AUDITION === '1') query.set('wave2', '1');
       if (soundfontDir) query.set('soundfont_url', `${pageOrigin}/soundfonts`);
       const suffix = query.toString();
       url = `${pageOrigin}/index.html` + (suffix ? `?${suffix}` : '');

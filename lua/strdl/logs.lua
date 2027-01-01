@@ -19,9 +19,9 @@ local LOG_NAME = 'strdl://logs'
 -- Renders `[level] message` and appends a JSON-encoded `data` table when it is
 -- non-empty. Encoding failures silently drop the data suffix.
 ---@param entry table A log entry with `level`, `message` and optional `data`.
----@return string One line suitable for a log window.
----@private
-local function format_entry(entry)
+---@return string One line suitable for a log window or the console float.
+---@see strdl.logs.show
+function M.format_entry(entry)
   local data = ''
   if type(entry.data) == 'table' and next(entry.data) ~= nil then
     local ok, encoded = pcall(vim.json.encode, entry.data)
@@ -65,7 +65,7 @@ function M.show(opts)
   opts = type(opts) == 'table' and opts or {}
   local lines = {}
   for _, entry in ipairs(M.entries(opts)) do
-    lines[#lines + 1] = format_entry(entry)
+    lines[#lines + 1] = M.format_entry(entry)
   end
 
   local result = ui.show_lines(LOG_NAME, lines, 'strdl-logs')

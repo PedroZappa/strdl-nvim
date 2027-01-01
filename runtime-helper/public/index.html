@@ -54,7 +54,7 @@
     import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
     import { selectMiniLocation, selectVoiceLocation } from './mini-location.mjs';
-    import { registerGmSoundfonts } from './soundfonts.mjs';
+    import { registerGmSoundfonts, WAVE2_CANDIDATES } from './soundfonts.mjs';
     import { isSourceCurrent } from './active-onset.mjs';
 
     const status = document.getElementById('status');
@@ -894,8 +894,11 @@
           }
           // The pinned web bundle comments out registerSoundfonts(); register
           // the bounded GM instruments used by audited patterns on demand.
+          // Wave 2 candidates are audition-only behind STRDL_WAVE2_AUDITION.
+          const wave2Audition = new URLSearchParams(location.search).get('wave2') === '1';
           try {
-            registerGmSoundfonts(web);
+            registerGmSoundfonts(web,
+              wave2Audition ? WAVE2_CANDIDATES : undefined);
           } catch (error) {
             window.dispatchEvent(new CustomEvent('strudel.log', {
               detail: {

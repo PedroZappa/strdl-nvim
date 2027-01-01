@@ -212,11 +212,11 @@ test.run('sidebar build renders bounded sections from real data', function()
     'Current follows the tab separator without a blank line')
   test.eq(contains(lines, '## Reference'), true, 'reference section')
   test.eq(contains(lines, '## Resources'), true, 'resources section')
-  test.eq(contains(lines, '## Live Set'), false, 'live set is not in the reference tab')
+  test.eq(contains(lines, '## Runtime Status'), false, 'runtime status is not in the reference tab')
   test.eq(contains(lines, ':StrdlTutorial'), true, 'resource links are present')
   test.eq(contains(lines, 'Image backend setup'), true, 'image setup guidance is reachable')
-  test.eq(sidebar.set_section('console'), true, 'console tab opens')
-  test.eq(contains(sidebar.build(), '## Live Set'), true, 'live set is in the console tab')
+  test.eq(sidebar.set_section('settings'), true, 'settings tab opens')
+  test.eq(contains(sidebar.build(), '## Runtime Status'), true, 'runtime status is in settings')
   local found = false
   for _, entry in pairs(entry_at or {}) do
     if entry.name == 'note' then
@@ -564,7 +564,7 @@ end)
 
 test.run('sidebar.focus moves the cursor to the active tab in the sidebar', function()
   reference.setup({ path = fixture })
-  sidebar.setup({ enable = true, width = 40, default_section = 'console' })
+  sidebar.setup({ enable = true, width = 40, default_section = 'settings' })
   local code = vim.api.nvim_get_current_win()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
@@ -574,7 +574,7 @@ test.run('sidebar.focus moves the cursor to the active tab in the sidebar', func
   local cursor = vim.api.nvim_win_get_cursor(winid)
   local active_row
   for index, line in ipairs(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(winid), 0, -1, false)) do
-    if line:find('[Console]', 1, true) then
+    if line:find('[Settings]', 1, true) then
       active_row = index
       break
     end
@@ -639,11 +639,11 @@ test.run('sidebar uses current image-only guidance and bounded recent evals', fu
   local lines = sidebar.build()
   test.eq(contains(lines, ':StrdlVisual'), false, 'no retired visual command in resources')
   test.eq(contains(lines, 'Inline visuals'), true, 'current visuals entry is present')
-  test.eq(contains(lines, '## Live Set'), false, 'live set is not in the reference tab')
-  sidebar.set_section('console')
-  local console_lines = sidebar.build()
-  test.eq(contains(console_lines, 'recent evaluations:'), true, 'live set shows recent evals')
-  test.eq(contains(console_lines, '    none'), true, 'empty history stays bounded')
+  test.eq(contains(lines, '## Runtime Status'), false, 'runtime status is not in the reference tab')
+  sidebar.set_section('settings')
+  local settings_lines = sidebar.build()
+  test.eq(contains(settings_lines, 'recent evaluations:'), true, 'runtime status shows recent evals')
+  test.eq(contains(settings_lines, '    none'), true, 'empty history stays bounded')
   test.ok(#lines < 130, 'reference output stays bounded')
 
   local handle = io.open(root .. '/lua/strdl/sidebar.lua')
@@ -655,39 +655,52 @@ test.run('sidebar uses current image-only guidance and bounded recent evals', fu
   test.eq(source:find('Kitty >= 28', 1, true), nil, 'no stale backend guidance')
 end)
 
-test.run('live set reports saved eval success from the history contract', function()
+test.run('runtime status reports saved eval success from the history contract', function()
   local eval_module = require('strdl.eval')
   local original_history = eval_module.history
   rawset(eval_module, 'history', function()
     return { { scope = 'buffer', bufnr = 7, success = true } }
   end)
-  sidebar.set_section('console')
+  sidebar.set_section('settings')
   local lines = sidebar.build()
   test.eq(contains(lines, '    buffer buf=7 ok'), true,
     'a successful eval is shown as ok, not error')
   eval_module.history = original_history
 end)
 
-test.run('live set shows engine, consent, visuals and evaluation values', function()
+test.run('runtime status shows engine, consent and evaluation values without duplication', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, default_section = 'console' })
+  sidebar.setup({ enable = true, default_section = 'settings' })
   local lines = sidebar.build()
   for _, key in ipairs({
-    'state:', 'provider:', 'consent:', 'session:', 'attached:', 'evaluating:',
-    'auto-eval:', 'visuals:', 'muted:', 'recent evaluations:',
+    'state:', 'consent:', 'session:', 'attached:', 'evaluating:',
+    'pending:', 'auto-eval:', 'muted:', 'logs:', 'recent evaluations:',
   }) do
-    test.eq(contains(lines, '  ' .. key), true, key .. ' is shown in the live set')
+    test.eq(contains(lines, '  ' .. key), true, key .. ' is shown in runtime status')
   end
+  local runtime_status_start
+  for index, line in ipairs(lines) do
+    if line == '## Runtime Status' then runtime_status_start = index end
+  end
+  test.ok(runtime_status_start ~= nil, 'runtime status section is rendered')
+  local duplicated = 0
+  for index = runtime_status_start, #lines do
+    if lines[index]:find('  provider: ', 1, true)
+      or lines[index]:find('  visuals: ', 1, true) then
+      duplicated = duplicated + 1
+    end
+  end
+  test.eq(duplicated, 0, 'config rows already in Settings are not duplicated')
   sidebar.shutdown()
 end)
 
-test.run('runtime status changes refresh the live set without changing section', function()
+test.run('runtime status changes refresh the settings panel without changing section', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, default_section = 'console' })
+  sidebar.setup({ enable = true, default_section = 'settings' })
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -701,16 +714,16 @@ test.run('runtime status changes refresh the live set without changing section',
   })
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   test.eq(contains(lines, '    buffer buf=9 ok'), true, 'status change refreshes the panel')
-  test.eq(sidebar.status().section, 'console', 'refresh keeps the active section')
+  test.eq(sidebar.status().section, 'settings', 'refresh keeps the active section')
   eval_module.history = original_history
   sidebar.close()
 end)
 
-test.run('toggling auto-eval refreshes the live set value', function()
+test.run('toggling auto-eval refreshes the runtime status value', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, default_section = 'console' })
+  sidebar.setup({ enable = true, default_section = 'settings' })
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -735,7 +748,7 @@ end)
 
 test.run('sidebar default_section is validated', function()
   test.eq(config.setup({ config_version = 1, reference = {
-    sidebar = { enable = true, width = 40, follow_cursor = false, default_section = 'console' },
+    sidebar = { enable = true, width = 40, follow_cursor = false, default_section = 'settings' },
   } }), true, 'known section is accepted')
   test.eq(config.setup({ config_version = 1, reference = {
     sidebar = { enable = true, width = 40, follow_cursor = false, default_section = 'bogus' },
@@ -743,7 +756,7 @@ test.run('sidebar default_section is validated', function()
   config.setup({ config_version = 1 })
 end)
 
-test.run('sidebar tab row switches between six sections', function()
+test.run('sidebar tab row switches between five sections', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
@@ -751,9 +764,10 @@ test.run('sidebar tab row switches between six sections', function()
   test.eq(contains(lines, '[Reference]'), true, 'active tab is marked')
   test.eq(contains(lines, 'Patterns'), true, 'Patterns tab is rendered')
   test.eq(contains(lines, 'Sounds'), true, 'Sounds tab is rendered')
-  test.eq(contains(lines, 'Console'), true, 'Console tab is rendered')
   test.eq(contains(lines, 'Settings'), true, 'Settings tab is rendered')
   test.eq(contains(lines, 'Export'), true, 'Export tab is rendered')
+  test.eq(contains(lines, 'Console'), false, 'console tab is removed from the sidebar')
+  test.eq(sidebar.set_section('console'), false, 'console section is refused')
   test.eq(sidebar.set_section('unknown'), false, 'unknown section is refused')
   test.eq(sidebar.status().section, 'reference', 'invalid switch leaves the section unchanged')
 
@@ -771,13 +785,6 @@ test.run('sidebar tab row switches between six sections', function()
   test.eq(contains(lines, 'Network Sample Maps'), true, 'network maps are listed')
   test.eq(contains(lines, 'uzu-drumkit'), true, 'registered sample maps are shown')
 
-  test.eq(sidebar.set_section('console'), true, 'console section opens')
-  lines = sidebar.build()
-  test.eq(contains(lines, '## Console'), true, 'console status is rendered')
-  test.eq(contains(lines, '## Live Set'), true, 'live set is rendered in the console tab')
-  test.eq(contains(lines, '## Recent Logs'), true, 'bounded logs are rendered')
-  test.eq(contains(lines, '## Event Schemas'), true, 'event schemas are rendered')
-
   test.eq(sidebar.set_section('settings'), true, 'settings section opens')
   local before = config.get().reference.sidebar.follow_cursor
   lines = sidebar.build()
@@ -785,6 +792,11 @@ test.run('sidebar tab row switches between six sections', function()
   test.eq(contains(lines, '## Editable Settings (Enter to Change)'), true, 'editable settings are rendered')
   test.eq(contains_setting(lines, 'sidebar width', '54'), true,
     'editable values show current config')
+  test.eq(contains(lines, '## Runtime Status'), true, 'live runtime status is in settings')
+  test.eq(contains(lines, '## Advisory Counters'), true, 'advisory counters are in settings')
+  test.eq(contains(lines, '## Event Schemas'), true, 'event schemas are in settings')
+  test.eq(contains(lines, ':StrdlConsole streams live output'), true,
+    'settings points to the console float for live output')
   test.eq(contains(lines, '## Actions (Enter to Apply)'), true, 'safe actions are rendered')
   test.eq(config.get().reference.sidebar.follow_cursor, before, 'rendering settings does not mutate config')
 
@@ -858,15 +870,14 @@ test.run('rules use the split edge colour and unselected tabs are subdued', func
     elseif mark[4].hl_group == 'StrdlSidebarTabInactive' then
       inactive = inactive + 1
       test.ok(text:find('Patterns', 1, true) or text:find('Sounds', 1, true)
-        or text:find('Console', 1, true) or text:find('Settings', 1, true)
-        or text:find('Export', 1, true),
+        or text:find('Settings', 1, true) or text:find('Export', 1, true),
         'inactive mark sits on a tab title')
     elseif mark[4].hl_group == 'StrdlSidebarTab' then
       selected = selected + 1
     end
   end
   test.eq(separators >= 2, true, 'tab and Current rules are coloured')
-  test.eq(inactive, 5, 'five unselected tab titles are subdued')
+  test.eq(inactive, 4, 'four unselected tab titles are subdued')
   test.eq(selected, 1, 'one tab stays selected')
   test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlSidebarSeparator' }).link, 'WinSeparator',
     'rules follow the split-edge highlight')
@@ -1525,14 +1536,14 @@ test.run('top row arrows select tabs and <CR> confirms the selection', function(
   keymaps['<Left>']()
   test.eq(sidebar.status().tab_index, 4, 'left steps back one tab')
   keymaps['<CR>']()
-  test.eq(sidebar.status().section, 'console', '<CR> confirms the selected tab')
+  test.eq(sidebar.status().section, 'settings', '<CR> confirms the selected tab')
   test.eq(sidebar.status().tab_index, 4, 'selection matches the active section')
 
   keymaps['<Right>']()
   keymaps['<Right>']()
   keymaps['<Right>']()
-  test.eq(sidebar.status().tab_index, 1, 'selection wraps to the first tab')
-  test.eq(sidebar.status().section, 'console', 'wrapping does not switch the section')
+  test.eq(sidebar.status().tab_index, 2, 'selection wraps around the tabs')
+  test.eq(sidebar.status().section, 'settings', 'wrapping does not switch the section')
   sidebar.close()
 end)
 
@@ -1569,7 +1580,7 @@ test.run('vertical motion skips layout rows to reach useful items', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, default_section = 'reference' })
+  sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
   expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
@@ -1606,7 +1617,7 @@ test.run('vertical motion skips layout rows to reach useful items', function()
     keymaps[key]()
     local cursor = vim.api.nvim_win_get_cursor(winid)
     test.eq(cursor[1], 1, key .. ' reaches the first tab row')
-    test.ok(cursor[2] > 0, key .. ' lands on the active tab')
+    test.eq(cursor[2], 0, key .. ' lands at the start of the first tab row')
   end
 
   local lines = sidebar.build()
@@ -1657,7 +1668,7 @@ test.run('digits are free so counts work with j and k', function()
 end)
 
 test.run('vertical motion skips layout rows in every sidebar section', function()
-  for _, section_name in ipairs({ 'patterns', 'sounds', 'reference', 'console', 'settings' }) do
+  for _, section_name in ipairs({ 'patterns', 'sounds', 'reference', 'settings' }) do
     reference.setup({ path = fixture })
     config.setup({ config_version = 1 })
     sidebar.shutdown()
@@ -1949,6 +1960,59 @@ test.run('sidebar is resizable like a normal split', function()
   test.eq(sidebar.resize(60), true, 'resize is accepted')
   test.eq(vim.api.nvim_win_get_width(winid), 60, 'window width changed')
   test.eq(sidebar.status().width, 60, 'status tracks the resized width')
+  sidebar.close()
+end)
+
+test.run('sidebar resize shortcuts snap, step and bound the width', function()
+  sidebar.setup({ enable = true, width = 54, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened for shortcut test')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+
+  sidebar_key(bufnr, '+')
+  test.eq(sidebar.status().width, 56, 'plus widens by 2 columns')
+  sidebar_key(bufnr, '-')
+  test.eq(sidebar.status().width, 54, 'minus narrows by 2 columns')
+
+  sidebar_key(bufnr, ']')
+  test.eq(sidebar.status().width, 66, 'close bracket widens by 12 columns')
+  sidebar_key(bufnr, '[')
+  test.eq(sidebar.status().width, 54, 'open bracket narrows by 12 columns')
+
+  sidebar_key(bufnr, 'm')
+  test.eq(sidebar.status().width, 36, 'm snaps to the minimum')
+  test.eq(vim.api.nvim_win_get_width(winid), 36, 'minimum applies to the window')
+  sidebar_key(bufnr, '[')
+  test.eq(sidebar.status().width, 36, 'coarse narrowing clamps at the minimum')
+  sidebar_key(bufnr, 'M')
+  test.eq(sidebar.status().width, 100, 'M snaps to the maximum')
+  sidebar_key(bufnr, ']')
+  test.eq(sidebar.status().width, 100, 'coarse widening clamps at the maximum')
+
+  local leader = vim.api.nvim_replace_termcodes('<leader>', true, true, true)
+  local snaps = {
+    { count = 1, width = 36 },
+    { count = 2, width = 50 },
+    { count = 3, width = 74 },
+    { count = 4, width = 98 },
+  }
+  for _, case in ipairs(snaps) do
+    sidebar_key(bufnr, leader .. case.count)
+    test.eq(sidebar.status().width, case.width,
+      '<leader>' .. case.count .. ' snaps to ' .. case.width .. ' columns')
+    test.eq(sidebar.status().method_column_count, case.count,
+      '<leader>' .. case.count .. ' shows ' .. case.count .. ' reference column(s)')
+  end
+
+  for _, digit in ipairs({ '1', '2', '3', '4' }) do
+    local bound = false
+    for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+      if mapping.lhs == digit then
+        bound = true
+      end
+    end
+    test.eq(bound, false, 'bare ' .. digit .. ' is left free for count motions')
+  end
   sidebar.close()
 end)
 
@@ -2352,8 +2416,11 @@ test.run('reference catalogue shows every method in foldable, icon-prefixed cate
   test.eq(sidebar.collapse_node('reference/' .. first), true, 'a category collapses')
   lines = sidebar.build()
   local folded = 0
+  local in_reference = false
   for _, line in ipairs(lines) do
-    if line:match('^    %S+ %S+') then
+    if line == '## Reference' then
+      in_reference = true
+    elseif in_reference and line:match('^    %S+ %S+') then
       folded = folded + 1
     end
   end
@@ -3777,7 +3844,7 @@ test.run('choice settings open a float picker with validated options', function(
     },
     {
       label = 'sidebar default_section', path = 'reference.sidebar.default_section',
-      choices = { 'patterns', 'sounds', 'reference', 'console', 'settings', 'export' },
+      choices = { 'patterns', 'sounds', 'reference', 'settings', 'export' },
       get = function(cfg) return cfg.reference.sidebar.default_section end,
     },
     {
@@ -4152,11 +4219,11 @@ test.run('switching tabs after G returns the cursor to the top', function()
 
   keymaps['<Tab>']()
   test.eq(sidebar.status().section, 'export', 'Tab opens the next section')
-  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 2, 'cursor returns to the Export tab row')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 1, 'cursor returns to the Export tab row')
 
   keymaps['<S-Tab>']()
   test.eq(sidebar.status().section, 'settings', 'S-Tab returns to the previous section')
-  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 2, 'cursor returns to the Settings tab row')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 1, 'cursor returns to the Settings tab row')
   sidebar.close()
 end)
 
@@ -5146,19 +5213,19 @@ test.run('< and > move between sidebar sections', function()
   test.eq(sidebar.status().section, 'reference', 'starts on reference')
   next_section = assert(next_section, 'next_section is available')
   next_section()
-  test.eq(sidebar.status().section, 'console', '> moves to console')
-  next_section = assert(next_section, 'next_section is available')
-  next_section()
   test.eq(sidebar.status().section, 'settings', '> moves to settings')
   next_section = assert(next_section, 'next_section is available')
   next_section()
-  test.eq(sidebar.status().section, 'export', '> wraps to export')
+  test.eq(sidebar.status().section, 'export', '> moves to export')
+  next_section = assert(next_section, 'next_section is available')
+  next_section()
+  test.eq(sidebar.status().section, 'patterns', '> wraps to patterns')
   previous_section = assert(previous_section, 'previous_section is available')
   previous_section()
-  test.eq(sidebar.status().section, 'settings', '< wraps to settings')
+  test.eq(sidebar.status().section, 'export', '< wraps to export')
   previous_section = assert(previous_section, 'previous_section is available')
   previous_section()
-  test.eq(sidebar.status().section, 'console', '< moves backward')
+  test.eq(sidebar.status().section, 'settings', '< moves backward')
   previous_section = assert(previous_section, 'previous_section is available')
   previous_section()
   test.eq(sidebar.status().section, 'reference', '< keeps wrapping backward')
@@ -5550,11 +5617,11 @@ test.run('reference floats do not orphan a word between two lines', function()
   reference.setup({ path = fixture })
 end)
 
-test.run('console advisory counters render one per line', function()
+test.run('settings advisory counters render one per line', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, width = 40, default_section = 'console' })
+  sidebar.setup({ enable = true, width = 40, default_section = 'settings' })
   local lines = sidebar.build()
   local eval_line, frame_line, event_line
   for _, line in ipairs(lines) do
@@ -5596,7 +5663,7 @@ test.run('<S-Tab> moves to the previous sidebar section', function()
   sidebar.close()
 end)
 
-test.run('default width fits six tabs across two rows with a separator', function()
+test.run('default width fits five tabs on one row with a separator', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   test.eq(config.get().reference.sidebar.width, 54, 'default width is unchanged')
@@ -5604,21 +5671,16 @@ test.run('default width fits six tabs across two rows with a separator', functio
   sidebar.setup({ enable = true })
   local lines = sidebar.build()
   test.eq(sidebar.status().width, 54, 'sidebar uses the config default width')
-  local header = ''
-  for index = 1, 2 do
-    local row = lines[index] or ''
-    test.ok(row ~= '', 'tab row ' .. index .. ' is rendered')
-    test.ok(vim.fn.strdisplaywidth(row) <= 54, 'tab row ' .. index .. ' fits the default width')
-    header = header .. row .. '|'
+  local header = lines[1] or ''
+  test.ok(header ~= '', 'tab row is rendered')
+  test.ok(vim.fn.strdisplaywidth(header) <= 54, 'tab row fits the default width')
+  for _, name in ipairs({ 'Patterns', 'Sounds', 'Reference', 'Settings', 'Export' }) do
+    test.ok(header:find(name, 1, true), name .. ' is present in the tab header')
   end
-  for _, name in ipairs({ 'Patterns', 'Sounds', 'Reference', 'Console', 'Settings', 'Export' }) do
-    test.ok(header:find(name, 1, true), name .. ' is present in the wrapped tab header')
-  end
-  local separator = lines[3] or ''
-  test.ok(separator:match('^[─-]+$') ~= nil, 'third line is a separator')
-  test.ok(vim.fn.strdisplaywidth(separator) >= math.max(
-    vim.fn.strdisplaywidth(lines[1]), vim.fn.strdisplaywidth(lines[2])),
-    'separator spans both tab rows')
+  local separator = lines[2] or ''
+  test.ok(separator:match('^[─-]+$') ~= nil, 'second line is a separator')
+  test.ok(vim.fn.strdisplaywidth(separator) >= vim.fn.strdisplaywidth(header),
+    'separator spans the tab row')
   sidebar.shutdown()
 end)
 
@@ -5634,7 +5696,7 @@ test.run('minimum width keeps tab titles and method rows unwrapped', function()
   test.eq(sidebar.status().width, 36, 'setup clamps to the readable minimum')
   local lines = sidebar.build()
   local joined = (lines[1] or '') .. '|' .. (lines[2] or '')
-  for _, name in ipairs({ 'Patterns', 'Sounds', 'Reference', 'Console', 'Settings', 'Export' }) do
+  for _, name in ipairs({ 'Patterns', 'Sounds', 'Reference', 'Settings', 'Export' }) do
     test.eq(joined:find(name, 1, true) ~= nil, true, name .. ' stays whole in the wrapped header')
   end
   test.eq(joined:find('[Reference]', 1, true) ~= nil, true,
@@ -5681,11 +5743,11 @@ test.run('header tab row stays centered as the sidebar widens', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  -- Six tabs need 61 columns to share a single row, so that width is the
+  -- Five tabs need 51 columns to share a single row, so that width is the
   -- unpadded baseline for the centering comparison at 72 columns.
-  sidebar.setup({ enable = true, width = 61, default_section = 'settings' })
+  sidebar.setup({ enable = true, width = 51, default_section = 'settings' })
   local narrow_row = sidebar.build()[1]
-  test.eq(#narrow_row, 61, 'tab row fills the narrow header with no padding')
+  test.eq(#narrow_row, 51, 'tab row fills the narrow header with no padding')
 
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 72, default_section = 'settings' })
@@ -5695,7 +5757,7 @@ test.run('header tab row stays centered as the sidebar widens', function()
   local pad = #lines[1] - #narrow_row
   local right = 72 - #lines[1]
   test.ok(math.abs(pad - right) <= 1, 'tab row is centered in the wider header')
-  test.eq(pad, 5, 'the wider header adds five columns of left padding')
+  test.eq(pad, 10, 'the wider header adds ten columns of left padding')
   test.eq(lines[1]:sub(-#narrow_row), narrow_row, 'centered row keeps the same tabs and spacing')
   test.eq(vim.fn.strdisplaywidth(lines[2]), 72, 'separator spans the wider header')
 
@@ -5887,9 +5949,8 @@ test.run('pinned header keeps the tab row, Current section and separator while s
   test.eq(vim.api.nvim_win_get_height(header), pinned,
     'header pins the tab row, Current section and its separator')
   local top = vim.api.nvim_buf_get_lines(bufnr, 0, pinned, false)
-  test.eq(top[1], built[1], 'overlay displays the exact first tab row')
-  test.eq(top[2], built[2], 'overlay displays the exact second tab row')
-  test.ok(top[3]:match('^[─-]+$') ~= nil, 'overlay displays the ─ separator below both tab rows')
+  test.eq(top[1], built[1], 'overlay displays the exact tab row')
+  test.ok(top[2]:match('^[─-]+$') ~= nil, 'overlay displays the ─ separator below the tab row')
   test.eq(contains(top, '## Current'), true, 'overlay pins the Current section')
   test.ok(top[#top]:match('^[─-]+$') ~= nil, 'a second separator closes the pinned block')
   test.eq(contains(top, '## Reference'), false, 'the catalogue starts below the pinned block')
@@ -5908,13 +5969,13 @@ test.run('pinned header keeps the tab row, Current section and separator while s
   -- A click inside the overlay uses the normal sidebar mouse mapping.
   local tab_row, col
   for index, line in ipairs(top) do
-    local found = line:find('Console', 1, true)
+    local found = line:find('Settings', 1, true)
     if found then
       tab_row, col = index, found - 1
       break
     end
   end
-  test.ok(tab_row ~= nil and col ~= nil, 'Console tab is pinned in the overlay')
+  test.ok(tab_row ~= nil and col ~= nil, 'Settings tab is pinned in the overlay')
   local callback
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
     if mapping.lhs == '<LeftMouse>' and type(mapping.callback) == 'function' then
@@ -5928,7 +5989,7 @@ test.run('pinned header keeps the tab row, Current section and separator while s
   local ok = pcall(callback)
   vim.fn.getmousepos = original_mouse
   test.eq(ok, true, 'click in the overlay runs the sidebar mouse mapping')
-  test.eq(sidebar.status().section, 'console', 'clicking a pinned tab switches section')
+  test.eq(sidebar.status().section, 'settings', 'clicking a pinned tab switches section')
   test.ok(vim.api.nvim_win_is_valid(header), 'overlay survives a tab switch')
 
   vim.api.nvim_set_current_win(winid)
@@ -6012,11 +6073,9 @@ test.run('navigation steps over the pinned Current row', function()
   local folder_row = first_folder_row(sidebar.build())
   test.eq(vim.api.nvim_win_get_cursor(winid)[1], folder_row, 'cursor starts on the first folder')
   keymaps['k']()
-  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 2, '<Up> reaches the second tab row, not Current')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 1, '<Up> reaches the tab row, not Current')
   keymaps['k']()
-  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 1, 'a second <Up> reaches the first tab row')
-  keymaps['j']()
-  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 2, '<Down> returns to the second tab row')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 1, 'a second <Up> stays on the tab row')
   keymaps['j']()
   test.eq(vim.api.nvim_win_get_cursor(winid)[1], folder_row, '<Down> returns to the first folder')
   sidebar.close()
@@ -6274,13 +6333,13 @@ test.run('git markers use distinct highlight groups', function()
   workspace.root = original_root
 end)
 
-test.run('console rows explain their values in the hover float', function()
+test.run('runtime status rows explain their values in the hover float', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, width = 60, default_section = 'console' })
+  sidebar.setup({ enable = true, width = 60, default_section = 'settings' })
   local winid = sidebar.open()
-  test.ok(winid ~= nil, 'sidebar opened on console')
+  test.ok(winid ~= nil, 'sidebar opened on settings')
   vim.api.nvim_set_current_win(winid)
 
   --- Report whether text contains a substring, ignoring all whitespace.
@@ -6347,8 +6406,7 @@ test.run('console rows explain their values in the hover float', function()
     test.ok(has(content, 'Optional fields: data'), 'hover lists the optional payload fields')
   end
 
-  -- Row metadata is rebuilt per section, so other tabs keep their own hovers.
-  sidebar.set_section('settings')
+  -- Settings rows keep their own hover metadata in the same section.
   lines = hover_on_row('  enable: ')
   if lines then
     local content = table.concat(lines, '\n')
@@ -6359,13 +6417,13 @@ test.run('console rows explain their values in the hover float', function()
   sidebar.close()
 end)
 
-test.run('console renders one labeled value per line', function()
+test.run('runtime status renders one labeled value per line', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, width = 56, default_section = 'console' })
+  sidebar.setup({ enable = true, width = 56, default_section = 'settings' })
   local lines = sidebar.build()
-  for _, key in ipairs({ 'state', 'provider', 'consent', 'session', 'evaluating', 'pending', 'logs' }) do
+  for _, key in ipairs({ 'state', 'consent', 'session', 'evaluating', 'pending', 'logs' }) do
     local found = false
     for _, line in ipairs(lines) do
       if line:match('^%s+' .. key .. ': ') then found = true end
@@ -6375,11 +6433,11 @@ test.run('console renders one labeled value per line', function()
   sidebar.shutdown()
 end)
 
-test.run('console keys are coloured and event schemas use one line each', function()
+test.run('settings live status keys are coloured and event schemas use one line each', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, width = 56, default_section = 'console' })
+  sidebar.setup({ enable = true, width = 56, default_section = 'settings' })
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -6392,7 +6450,7 @@ test.run('console keys are coloured and event schemas use one line each', functi
       coloured[#coloured + 1] = lines[mark[2] + 1]:sub(mark[3] + 1, mark[4].end_col)
     end
   end
-  for _, key in ipairs({ 'state', 'provider', 'eval', 'frame', 'event' }) do
+  for _, key in ipairs({ 'state', 'eval', 'frame', 'event' }) do
     test.eq(vim.tbl_contains(coloured, key), true, key .. ' is coloured')
   end
 
@@ -6440,11 +6498,11 @@ test.run('resource and live set keys are coloured', function()
     test.eq(vim.tbl_contains(reference_keys, key), true, key .. ' is coloured')
   end
   test.eq(vim.tbl_contains(reference_keys, 'recent evaluations'), false,
-    'live set keys are not coloured in the reference tab')
-  sidebar.set_section('console')
-  local console_keys = coloured_keys()
-  for _, key in ipairs({ 'state', 'provider', 'consent', 'recent evaluations' }) do
-    test.eq(vim.tbl_contains(console_keys, key), true, key .. ' is coloured')
+    'live status keys are not coloured in the reference tab')
+  sidebar.set_section('settings')
+  local settings_keys = coloured_keys()
+  for _, key in ipairs({ 'state', 'consent', 'recent evaluations' }) do
+    test.eq(vim.tbl_contains(settings_keys, key), true, key .. ' is coloured')
   end
   sidebar.close()
 end)
@@ -7761,6 +7819,56 @@ test.run('FileType autocmd opens the sidebar without stealing focus', function()
   vim.schedule = original_schedule
   sidebar.shutdown()
   vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Sounds voice category folders reuse fold, filter and refresh semantics.
+test.run('sounds voice folders fold, filter and obey map gating', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('Voice Categories', 1, true) ~= nil,
+    'voice categories section renders')
+  test.ok(joined:find('dough-piano', 1, true) ~= nil,
+    'source-derived category folder renders')
+  test.ok(joined:find('uzu-drumkit', 1, true) ~= nil,
+    'legacy network map row is unchanged')
+  test.ok(joined:find('Offline Synths', 1, true) ~= nil,
+    'offline synth rows are unchanged')
+
+  test.eq(sidebar.toggle_node('sounds/dough-piano'), true,
+    'folder expands via toggle_node')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.ok(contains(lines, '    piano'), 'expanded folder lists its voice handle')
+  test.eq(sidebar.toggle_node('sounds/dough-piano'), false,
+    'folder collapses via toggle_node')
+  test.eq(sidebar.toggle_node('sounds/dough-piano'), true,
+    'folder expands again')
+  sidebar.refresh()
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.ok(contains(lines, '    piano'),
+    'fold state survives refresh')
+
+  sidebar.filter('AJKPercusyn')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.ok(table.concat(lines, '\n'):find('AJKPercusyn', 1, true) ~= nil,
+    'live filter opens matching voice categories')
+  sidebar.filter('')
+
+  config.setup({ config_version = 1,
+    runtime = { network = { sample_maps = false } } })
+  sidebar.refresh()
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  joined = table.concat(lines, '\n')
+  test.ok(joined:find('dough-piano', 1, true) == nil,
+    'map-derived folders disappear when sample_maps=false')
+  test.ok(joined:find('soundfont', 1, true) ~= nil,
+    'offline voice groups remain')
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
 end)
 
 sidebar.shutdown()

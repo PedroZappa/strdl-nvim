@@ -33,6 +33,7 @@ M.visual = api.visual
 M.snippets = api.snippets
 M.samples = api.samples
 M.samples_available = api.samples_available
+M.voices = api.voices
 M.workspace = api.workspace
 M.textobjects = require('strdl.textobjects')
 M.editor = editor
@@ -44,13 +45,14 @@ M.persistence = require('strdl.persistence')
 M.export = api.export
 M.ui = api.ui
 M.sidebar = api.sidebar
+M.console_float = api.console_float
 M.health = health
 
 local api_names = {
   'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute', 'muted', 'set_slider',
   'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'go',
   'grant_audio_capture', 'audio_devices',
-  'logs', 'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
+  'logs', 'console', 'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
   'toggle_auto_eval', 'auto_eval_enabled', 'set_save_eval', 'toggle_save_eval',
   'save_eval_enabled', 'history', 'info', 'info_lines', 'show_info',
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual',
@@ -62,7 +64,8 @@ local api_names = {
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
   'checkhealth', 'on_filetype', 'new_buffer', 'metadata', 'scaffold', 'scaffold_wizard',
   'scaffold_retune', 'scaffold_tempo', 'scaffold_layer', 'scaffold_harmony',
-  'scaffold_section', 'apply_effect', 'mixer', 'mixer_toggle', 'mixer_bus',
+  'scaffold_section', 'apply_effect', 'mixer', 'mixer_toggle',
+  'mixer_toggle_variant', 'mixer_bus',
   'preview',
 }
 for _, name in ipairs(api_names) do
@@ -157,6 +160,7 @@ function M.setup(opts)
   editor.setup(cfg.editor)
   editor.advanced.setup(cfg.editor)
   require('strdl.sidebar').setup(cfg.reference and cfg.reference.sidebar or nil)
+  require('strdl.console_float').setup()
   require('strdl.visual').setup(cfg)
   require('strdl.visual.runtime').setup({
     editor = editor,

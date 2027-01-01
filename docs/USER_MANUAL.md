@@ -829,6 +829,14 @@ excluded (`markcss` injects arbitrary CodeMirror CSS with no portable Neovim
 extmark mapping). Upstream's 250 ms logger deduplication may collapse identical
 lines emitted in quick succession.
 
+`:StrdlConsole` (`strdl.console()`) toggles an anchored bottom-right float that
+streams those bounded runtime log entries live, newest at the bottom, with
+severity-highlighted prefixes (ADR-0101). Like the arrange section HUD
+(ADR-0088), it is non-focusable, mouse-transparent and follows the code
+buffer across sidebar toggles, splits and resizes. Opening it reads the active
+session's log ring buffer; every `StrdlLog` event refreshes the float while it
+is open, and `VimLeavePre` closes it.
+
 ### 8.4 Current-note highlight
 
 With visuals enabled, the background of the mini-notation token that is
@@ -931,19 +939,20 @@ strings, four separate `introVoice` / `verseVoice` / `chorusVoice` /
 `outroVoice` instrument bindings, four named section expressions, a
 marker-delimited `studio` mixer (`// @strdl mixer: begin studio` ... `end`)
 with dry-compensated `introMix` / `verseMix` / `chorusMix` / `outroMix` strips
-sending to shared `dub` delay and `space` hall buses (`s("bus").n(1)` and
-`s("bus").n(2)`), and one `arrange([cycles, sectionMix], ...)` timeline routed
+sending to one shared `studio` delay-and-hall bus (`s("bus").n(1)`, fixed
+`roomsize(4)`), and one `arrange([cycles, sectionMix], ...)` timeline routed
 through those strips. The mixer uses the same built-in `studio` preset as
 `:StrdlMixer`: swap it with `:StrdlMixer warm`, add buses with
 `:StrdlMixerBus`, or remove it with `:StrdlMixer off` (which restores bare
 `arrange` section names). Mini-notation patterns are plain strings on their
 own lines, so rewriting a motif never means editing inside `n(...)`,
 `.scale(...)` or `stack(...)`. For another key or tempo,
-`:StrdlScaffoldWizard` or `<leader>sW` uses Neovim prompts for root note,
+`:StrdlScaffoldWizard` or `<leader>sW` uses Neovim prompts for starting style,
+an instrument-preset count and picks, a section count and names, root note,
 scale mode, motif style, BPM, beats per cycle (4 = 4/4), section cycle counts,
-per-section instruments and optional `drums`, `bass` and `synth` layers (each
-with its own decoupled `*Notes` pattern); a confirmation prompt shows the
-choices before inserting.
+instruments and optional `drums`, `bass` and `synth` layers (each with its own
+decoupled `*Notes` pattern); a confirmation prompt shows the choices before
+inserting.
 
 The setup wizard uses a built-in **fuzzy float picker** (no Telescope needed):
 a query float fuzzy-filters the options while a side preview float shows the
@@ -952,10 +961,12 @@ BPM and section cycles. `<Up>`/`<Down>` or `<C-p>`/`<C-n>` move the selection,
 `<CR>` confirms and `<Esc>` cancels; nothing stacks in the command line.
 
 The wizard first offers **bundled starting styles** (`custom`, `minimal`,
-`house`, `techno`, `breakbeat`, `ambient`, `jazz`, `cinematic`): a bundle
-selects motif style, arrangement arc, density, researched layer grooves,
-chord progression and tempo, then asks only for root, mode, BPM and
-confirmation. The bundles follow the official Strudel guides and the pinned
+`house`, `techno`, `breakbeat`, `ambient`, `jazz`, `cinematic`), then an
+instrument-preset count, preset picks, a section count and names, and the
+remaining choices. A bundle selects motif style, arrangement arc, density,
+researched layer grooves, chord progression and tempo, then asks for the
+preset and section details, root, mode, BPM and confirmation. The bundles
+follow the official Strudel guides and the pinned
 default voicing dictionary: house uses four-on-the-floor drums
 (`bd*4, [- cp]*2, [- hh]*4`) with seventh-chord stabs; techno uses an
 euclidean bass pulse (`0(3,8)`) and pedal harmony; breakbeat uses the
@@ -964,15 +975,45 @@ progressions; jazz uses a ii-V-I-vi turnaround (`^7`/`m7`/`7`) with a walking
 bass; cinematic uses modal i-bVI-bIII-bVII harmony. The chosen style is
 recorded in `@strdl tags`, so retune keeps using its harmonic formula.
 
+`How many instrument presets?` (1-5) is followed by that many repeatable
+`Instrument preset (n/N)` picks, with `Done` offered after the first pick to
+stop early. Each preset maps the four section leads and the voiced optional
+layers (`bass`, `counter`, `chords`) to allow-listed voices: `classic`
+(sine/triangle/sawtooth), `warm` (triangle/sine), `bright` (square/sawtooth),
+`brass` (`gm_tenor_sax`, `gm_trumpet`, `gm_acoustic_bass`,
+`gm_electric_piano_1`) and `keys` (`gm_electric_piano_1`, `gm_trumpet`,
+`gm_tenor_sax`, `gm_acoustic_bass`). Chosen presets supply lead voices for
+successive sections (cycling when there are more sections than presets) and
+merge layer voices in order so later picks win. GM voices are fetched on
+demand by the pinned runtime soundfont catalogue and stay silent without
+network access; the built-in superdough synths are fully offline. Bundled
+styles offer only the five named presets; `custom` mode adds `custom` as a
+sixth choice, which asks for each section's lead voice individually from the
+four built-in synths. In addition to the five bundled anchors, the picker now
+offers eighteen Wave 1 genre presets (`classical_orchestra`, `baroque_chamber`,
+`romantic_salon`, `jazz_combo`, `big_band_swing`, `blues_jump`, `funk_soul`,
+`disco_orchestral`, `gospel_organ_trio`, `rock_classic`, `folk_celtic`,
+`bossa_nova`, `salsa_mambo`, `ambient_drone`, `cinematic_epic`,
+`synthwave_electro`, `hiphop_lofi`, `reggae_dub`), all built from the 21
+registered GM voices and the four offline synths.
+`strdl.scaffold.instrument_presets()` exposes each preset's title, genre tags
+and mechanically derived
+`network_required` flag; only `classic`, `warm` and `bright` are offline.
+`How many sections?` (1-8) then asks for one name per
+section; blank input keeps the positional name (with a repeat id on later
+cycles), and duplicate or reserved names re-prompt.
+
 In `custom` mode it asks for **density** (`sketch` = lead only,
 `duo` = lead + drums, `band` = lead + drums/bass/synth, `ensemble` = band plus
 a slower `counter` melody, `custom` = explicit layer combination), root,
 mode, motif style, **arrangement arc** (`flat` =
 same layers everywhere, `build` = layers enter toward the chorus, `drop` =
 layers strip in the outro, `breakdown` = drums-only verse and lead-only
-outro), tempo, meter, section cycles, per-section instruments, layer
-combination and a final harmony prompt (`off` / `chords`). The `chords` layer
-uses `chord(chordsNotes).voicing()` with a root/mode chord progression; all
+outro), tempo, meter, section cycles, layer combination and a final harmony
+prompt (`off` / `chords`). Choosing `custom` as an instrument preset stops
+preset picks and asks for one lead-instrument voice per named section; named
+presets skip those prompts. The `chords` layer uses
+`chord(chordsNotes).voicing()` with a root/mode chord progression; all
 layer motifs are editable `*Notes` strings on their own lines. Explicit
 choices override bundle or density defaults.
 
@@ -1013,12 +1054,13 @@ background while active and switches to the dimmed `StrdlEffectInactive`
 background when the line is commented out (ADR-0092).
 
 Calling `:StrdlEffect` with no argument opens a fuzzy float picker over the
-library (`acid`, `dub`, `lofi`, `panned`, `pluck`, `pulse`, `space`, `tape`,
-`warm`) with a formatted preview showing the target and variant, the resulting
-assignment with one chained call per line, and a table of slider values, ranges
-and steps for slider variants (ADR-0089); `<Tab>` toggles between the static
-and slider variants. `sliders` is the default; passing `static` or `sliders`
-selects the variant explicitly, and `:StrdlEffect clear` removes the active
+library (`acid`, `dub`, `lofi`, `panned`, `pluck`, `pulse`, `space`, `studio`,
+`tape`, `warm`) with a formatted preview showing the target and variant, the
+resulting assignment with one chained call per line, and a table of slider
+values, ranges and steps for slider variants (ADR-0089); `<Tab>` toggles
+between the static and slider variants. `sliders` is the default; passing
+`static` or `sliders` selects the variant explicitly, and `:StrdlEffect clear`
+removes the active
 chain.
 Re-applying the same chain and variant removes the effect line; a different
 chain swaps the single effect slot. The active effect is remembered by base
@@ -1037,17 +1079,21 @@ command, picker and sliders; see
 
 ### Global mixer presets (opt-in)
 
-`:StrdlMixer [preset|off|toggle] [static|sliders]` or `<leader>sP` applies an
-opt-in global mixer using the pinned Strudel `bus`, `busgain`, `dry` and
-`s("bus")` controls (ADR-0094, ADR-0095, ADR-0099). Built-in presets are
+`:StrdlMixer [preset|off|toggle] [static|sliders|toggle]` or `<leader>sP`
+applies an opt-in global mixer using the pinned Strudel `bus`, `busgain`, `dry`
+and `s("bus")` controls (ADR-0094, ADR-0095, ADR-0099). Built-in presets are
 `dry`, `studio` and `warm`; generated `:StrdlScaffold` templates embed the
-sliders `studio` mixer; `toggle` removes the block and restores its
-remembered preset, variant and live bus slider values on the next call, while
-`off` removes it
-and keeps the same memory. No preset name refreshes an active block after
-tracks are added or removed, or restores the remembered setting when none is
-active. Any apply, swap or removal is one undo step without evaluating or
-starting a set. `sliders` is the default variant; `static` renders fixed values.
+sliders `studio` mixer; `<preset> toggle` (for example `:StrdlMixer studio
+toggle`) switches that preset's sliders/static variant while keeping the last
+tuned value in the parent method, changing the buffer and evaluating it. Bare
+`toggle` removes the block and restores its remembered preset, variant and
+live bus slider values on the next call, while `off` removes it and keeps the
+same memory. No preset name refreshes an active block after tracks are added
+or removed, or restores the remembered setting when none is active. Any apply,
+swap or removal is one undo step; the `:StrdlMixer` command then evaluates the
+whole buffer, while the `strdl.mixer` core API never evaluates or starts a
+set (ADR-0102). `sliders` is the default variant; `static` renders fixed
+values.
 The variant renders bus chains, dry stem gains and send `busgain` levels with
 fixed values or live bounded `slider(...)` calls (keeping `.dry(0)` fixed on
 send stems); long slider lines
@@ -1136,6 +1182,20 @@ network map registration (startup-only; synth sounds still work offline). See
 [ADR-0031](adr/0031-network-sample-maps.md) and
 [ADR-0053](adr/0053-unified-sample-picker.md).
 
+`:StrdlVoices [filter]` / `strdl.voices(opts)` browses 1,059 offline, name-only
+`s("...")` voice handles generated from the pinned `strudel-lsp-server@1.9.4`
+snapshot (`strudel-samples-2026-12-25`, ADR-0103). Filter by handle name,
+category, origin or source. Actions: `insert` puts `s("<voice>")` at the code
+cursor; `swap` replaces the handle under the cursor inside `s("...")` or
+`sound('...')` (preserving quote style, mini-notation tokens and trailing
+chain calls in one undo step); `preview_only` shows the resulting line.
+Outside a quoted literal, `swap` refuses with a WARN notice. Browsing never
+fetches maps or audio, evaluates or grants consent. In the sidebar Sounds tab,
+Voice Categories folders mirror the seven map sources plus four offline voice
+groups (`soundfont`, `synth-waveform`, `synth-noise`, `zzfx-synth`); `o`,
+`<CR>` and `/` toggle and filter them, and map-derived folders disappear when
+`runtime.network.sample_maps = false`.
+
 `runtime.network.websocket = false` by default (R-135, ADR-0076). Set it to
 `true` before starting the runtime to opt into upstream `websocket(addr)`,
 which exposes the latest JSON message from a `ws:` or `wss:` server as a Strudel
@@ -1181,15 +1241,19 @@ without stealing focus and skips scratch buffers. Set
 `reference.sidebar.auto_open = false` to keep it available on demand through
 `:StrdlSidebar`, or `reference.sidebar.enable = false` in `setup()` to disable
 it completely. Run `:StrdlSidebar` to open the right-hand `strdl://sidebar` as a
-normal vertical split. It is
-resizable with `:vertical resize 52`, `<C-w>>` /`<C-w><`, dragging the split
-border or the sidebar's own left edge, mouse
-drags, or `+` /`-` while the cursor is in the sidebar. Widths below 36 columns
-are clamped so tab titles stay whole in at most two rows and single-column
-reference entries never wrap; the same bound applies to `setup()` and live
-resizing. `:StrdlSidebar` leaves the cursor in the sidebar when it opens: the
-Reference section starts on its first category folder, skipping the tab row and
-headings, while other sections keep the cursor on the active tab. The
+normal vertical split. It is resizable with `:vertical resize 52`,
+`<C-w>>` /`<C-w><`, dragging the split border or the sidebar's own left edge,
+or these keys while the cursor is in the sidebar: `+` /`-` step by 2 columns,
+`[` /`]` step by 12 columns (half a reference method column), `m` / `M` snap
+to the minimum (36) or maximum (100), and `<leader>1`..`<leader>4` snap to
+the narrowest width showing 1, 2, 3 or 4 reference method columns
+(36, 50, 74, 98). Bare `1`..`4` are left free so `<count>j/k` still works.
+Widths below 36 columns are clamped so tab titles stay whole in at most two
+rows and single-column reference entries never wrap; the same bound applies
+to `setup()` and live resizing. `:StrdlSidebar` leaves the cursor in the
+sidebar when it opens: the Reference section starts on its first category
+folder, skipping the tab row and headings, while other sections keep the
+cursor on the active tab. The
 `strdl.sidebar.open()` API still keeps focus in the calling window, and
 `strdl.sidebar.focus()` moves it explicitly. Hover and preview floats never take
 focus. Sidebar, float, picker and dashboard `Strdl*` highlight groups link to
@@ -1217,11 +1281,11 @@ there returns to the header. `G` jumps to the last useful row instead of the
 buffer end; a row near the bottom is centred so it stays above the pinned
 footer, which keeps the `Press ? for help` hint visible at any
 sidebar height. Switching
-sections (by tab click, `1` -`6`, `<Tab>` /`<S-Tab>` or `<` /`>`) starts the
+sections (by tab click, `1` -`5`, `<Tab>` /`<S-Tab>` or `<` /`>`) starts the
 cursor
 at the tab row of the newly opened tab, in both directions, except Reference
 which starts on its first category folder. A clickable tab row switches between
-six sections:
+five sections:
 
 - `patterns` — trusted `.strudel` /`.strdl` files under the workspace root and
   configured snippet roots; folders are prefixed by a folder icon and fold with
@@ -1281,16 +1345,14 @@ six sections:
   value
   prompts colour their border titles, and the audio/choice picker colours its
   key legend.
-- `console` — status, the Live set (state, provider, consent, session, attached,
-  evaluating, auto-eval, visuals, muted and bounded recent evaluations), recent
-  logs, advisory counters, and event schemas; keys in each subsection are
-  coloured and event schemas appear one per line. The Live set refreshes itself
-  on runtime status changes, on a save-triggered eval and when auto-eval,
-  visuals
-  or mute are toggled. `R` refreshes it.
 - `settings` — a config summary, the web REPL settings mirrored in three groups
-  (`Audio`, `Editor`, `Behaviour`), plugin-only editable settings,
-  and the existing safe actions (mute, auto-eval toggle, audio consent).
+  (`Audio`, `Editor`, `Behaviour`), plugin-only editable settings, the existing
+  safe actions (mute, auto-eval toggle, audio consent), and deduplicated live
+  runtime status, advisory counters and event schemas. Live status holds only
+  dynamic values with no matching config row, so nothing is repeated; it
+  refreshes on runtime status changes, save-triggered eval and auto-eval,
+  visuals or mute toggles, and on `R`. The planned redesign of this pane is
+  tracked as R-151 in `docs/ROADMAP.md`.
   The summary puts each key/value pair on its own row; `runtime` and `visual`
   are group rows with their nested keys indented and coloured by the
   overridable `StrdlConsoleSubKey` group, while top-level keys keep
@@ -1867,7 +1929,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute a layer or `all` without prompts |
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
 | `:StrdlEffect [chain] [static\|sliders]` | Apply, toggle, swap or clear a vetted effect chain on the instrument under the cursor; no argument opens the fuzzy picker |
-| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | Apply, refresh, toggle, swap or remove an opt-in global mixer preset over shared Strudel buses |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders\|toggle]` | Apply, refresh, toggle sliders/static or toggle/remove an opt-in global mixer preset over shared Strudel buses; evaluates the buffer |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
@@ -1879,8 +1941,10 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | External I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers |
+| `:StrdlVoices [filter]` | Offline name-only voice handle picker |
 | `:Telescope strdl snippets` / `:Telescope strdl samples` | Telescope pickers (when installed) |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback, save eval, and history |
+| `:StrdlConsole` | Toggle the anchored bottom-right live console float |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance and health |
 | `:StrdlMcpLookup` / `:StrdlMcpInspect` / `:StrdlMcpDoc <id\|uri>` | Read-only Strudel docs lookup, parse and full guide prose via opt-in MCP client |

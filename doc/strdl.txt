@@ -377,10 +377,12 @@ Key config rules and shortcuts:
   strudel-mcp. The snapshot is removed on disable and VimLeavePre.
 - The sidebar is enabled and auto-opens on Strudel filetypes by default (54
   columns); set reference.sidebar.auto_open = false to disable auto-open while
-  keeping :StrdlSidebar available. :StrdlSidebar opens six tabs: Patterns,
-  Sounds, Reference, Console, Settings, Export. Press '?' in
-  the sidebar for its full key list; see docs/USER_MANUAL.md section 9.4 for
-  the detailed sidebar walkthrough.
+  keeping :StrdlSidebar available. :StrdlSidebar opens five tabs: Patterns,
+  Sounds, Reference, Settings, Export. :StrdlConsole toggles the bottom-right
+  live console float. Resize it with +/- (2 columns), [ / ] (12 columns),
+  m / M (min/max) or <leader>1..4 (snap to 1-4 reference method columns).
+  Press '?' in the sidebar for its full key list; see docs/USER_MANUAL.md
+  section 9.4 for the detailed sidebar walkthrough.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled
@@ -903,9 +905,10 @@ the existing values; cancelling changes nothing and no code is evaluated.
 :StrdlScaffold or <leader>sC inserts a C major, 120 BPM intro/verse/chorus/
 outro template with SCALE/BPM/BEATS constants, setcpm, four decoupled mini-
 notation *Notes strings and *Voice instrument bindings, @strdl metadata, a
-marker-delimited studio mixer (delay and hall buses with dry-compensated
-<section>Mix strips for the four tracks) and one arrange timeline routed
-through those strips at the cursor in one undo step. :StrdlScaffoldWizard or
+marker-delimited studio mixer (one shared delay-and-hall bus with dry-
+compensated <section>Mix strips for the four tracks) and one arrange timeline
+routed through those strips at the cursor in one undo step.
+:StrdlScaffoldWizard or
 <leader>sW opens a built-in fuzzy float picker with live generated-source
 preview (no Telescope needed) for a bundled starting style (custom /
 minimal / house / techno / breakbeat / ambient / jazz / cinematic) or, in
@@ -1143,7 +1146,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 59 :Strdl* commands below are live thin wrappers over the Lua API in
+All 61 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1181,11 +1184,19 @@ command index see docs/COMMANDS.md.
                                    four tracks and one arrange timeline as one
                                    undoable change. No prompt, evaluation or
                                    session start.
-:StrdlScaffoldWizard               Prompt for key, mode, motif style, BPM,
-                                   beats per cycle, section cycles, per-section
-                                   instruments and optional drums/bass/synth
-                                   layers, then insert the generated scaffold
-                                   on confirm. Choices are ephemeral.
+:StrdlScaffoldWizard               Prompt for starting style, an instrument
+                                   preset count and that many repeatable
+                                   preset picks (assigned to successive
+                                   sections, with `Done` to stop early), then
+                                   section count and names (blank keeps the
+                                   positional preset name). Bundled styles
+                                   ask root, mode and BPM; `custom` asks motif
+                                   style, density, arc, tempo, beats per cycle,
+                                   section cycles, instruments and optional
+                                   layers before inserting on confirm.
+                                   Instrument presets cover built-in synths and
+                                   GM soundfonts; `custom` asks per-section
+                                   lead voices. Choices are ephemeral.
 :StrdlScaffoldRetune               Prompt for root, mode, BPM and beats per
                                    cycle, then update SCALE/BPM/BEATS in an
                                    existing scaffold without touching
@@ -1205,17 +1216,22 @@ command index see docs/COMMANDS.md.
                                    argument opens the fuzzy effect picker;
                                    <Tab> toggles static/sliders with preview.
                                    sliders is the default; static is fixed.
-:StrdlMixer [preset|off|toggle] [variant]
+:StrdlMixer [preset|off|toggle] [static|sliders|toggle]
                                    Apply, refresh, toggle, swap or remove an
                                    opt-in global mixer over shared buses.
-                                   `toggle` and `off` remember the preset,
+                                   `<preset> toggle` switches that preset's
+                                   sliders/static variant while keeping the
+                                   last tuned value in the parent method;
+                                   bare `toggle` and `off` remember the preset,
                                    variant and live bus slider values; no name
                                    refreshes or restores that setting. Tuned
                                    stem and bus slider values also carry when
                                    switching between static and sliders in
-                                   the current buffer (R-148).
-                                   variant is static or sliders; sliders is
-                                   the default (ADR-0095, ADR-0099).
+                                   the current buffer (R-148, ADR-0102);
+                                   literals round to six decimals (at most
+                                   1e-6 drift). sliders is the default
+                                   (ADR-0095, ADR-0099). Every successful
+                                   edit is followed by a whole-buffer eval.
                                    <leader>sP applies, refreshes or restores.
 :StrdlMixerBus [effect]            Add a vetted effect bus wired to every
                                    track in the active mixer at 0.25 with dry
@@ -1271,9 +1287,16 @@ command index see docs/COMMANDS.md.
                                   .
 :StrdlSamples [filter]             Browse all sample sources via Telescope or
                                    fallback.
+:StrdlVoices [filter]              Browse offline name-only s("...") voice
+                                   handles via Telescope or fallback; insert,
+                                   swap under cursor, or preview without
+                                   evaluating or fetching.
 :Telescope strdl snippets          Telescope extension (implemented when
                                    telescope.nvim is available).
 :Telescope strdl samples           Local sample picker from the same extension.
+:StrdlConsole                      Toggle the bottom-right float streaming live
+                                    console output; anchored to the code buffer
+                                    and refreshed on each structured log event.
 :StrdlLogs                         Open captured runtime logs/errors
                                   .
 :StrdlRestartLsp                   Restart the language server.
@@ -1290,8 +1313,7 @@ command index see docs/COMMANDS.md.
                                     opening leaves the cursor in the sidebar.
                                     In patterns or reference: <CR>/o or a mouse click toggles a folder/category, h/l collapse/expand.
 :StrdlSidebar <section>            Open the sidebar, switch to patterns, sounds,
-                                   patterns, sounds, reference, console,
-                                   settings, or export, and focus it.
+                                   reference, settings, or export, and focus it.
 :StrdlSidebar <word>               Show a compact bottom-right popup with the
                                    reference detail; the full sidebar stays closed.
 :StrdlReference [filter]           Search reference entries with Telescope, or
@@ -1447,7 +1469,7 @@ history, and log view helpers:
 
   strdl.sidebar.toggle(word)    -- opt-in Strudel resource sidebar
   strdl.sidebar.focus()         -- move the cursor into the open sidebar
-  strdl.sidebar.set_section(name) -- patterns|sounds|reference|console|settings
+  strdl.sidebar.set_section(name) -- patterns|sounds|reference|settings|export
   strdl.sidebar.toggle_node(id)  -- toggle a pattern folder or reference category
   strdl.sidebar.expand_node(id)  -- expand a pattern folder or reference category
   strdl.sidebar.collapse_node(id) -- collapse a pattern folder or reference category
@@ -1780,4 +1802,5 @@ Opt-in scripts under tests/integration/ are never called by the required gate:
 
 Compatibility pins and release status are owned by docs/RELEASE.md; changes
 are in CHANGELOG.md. No telemetry is emitted. Required CI run 51935801830
-passed all four required jobs at release commit 0844381; v1.8.0 is published.
+passed all four required jobs at candidate commit df85a52; v1.10.0 is
+published at a8a44f3.

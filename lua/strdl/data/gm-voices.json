@@ -1,0 +1,189 @@
+{
+  "version": "strdl/gm-voices/1",
+  "source": {
+    "module": "runtime-helper/public/soundfonts.mjs",
+    "export": "GM_FONTS",
+    "font_base": "https://felixroos.github.io/webaudiofontdata/sound",
+    "upstream": "@strudel/soundfonts/gm.mjs",
+    "license_note": "WebAudioFont data (MIT) hosted upstream; bundled SF2 sources (FluidR3, GeneralUserGS, JCLive, Aspirin, Chaos) carry their own upstream licenses; see docs/adr/0072-upstream-init-hooks-parity.md."
+  },
+  "network_required": true,
+  "voices": [
+    {
+      "name": "gm_accordion",
+      "presets": [
+        "0210_JCLive_sf2_file",
+        "0210_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_acoustic_bass",
+      "presets": [
+        "0320_JCLive_sf2_file",
+        "0320_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_acoustic_guitar_nylon",
+      "presets": [
+        "0240_JCLive_sf2_file",
+        "0240_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_bassoon",
+      "presets": [
+        "0700_Aspirin_sf2_file",
+        "0700_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_brass_section",
+      "presets": [
+        "0610_JCLive_sf2_file",
+        "0610_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_cello",
+      "presets": [
+        "0420_JCLive_sf2_file",
+        "0420_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_clarinet",
+      "presets": [
+        "0710_JCLive_sf2_file",
+        "0710_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_electric_guitar_muted",
+      "presets": [
+        "0280_JCLive_sf2_file",
+        "0280_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_electric_piano_1",
+      "presets": [
+        "0040_JCLive_sf2_file",
+        "0040_FluidR3_GM_sf2_file",
+        "0040_Aspirin_sf2_file",
+        "0040_Chaos_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_epiano1",
+      "presets": [
+        "0040_JCLive_sf2_file",
+        "0040_FluidR3_GM_sf2_file",
+        "0040_Aspirin_sf2_file",
+        "0040_Chaos_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_flute",
+      "presets": [
+        "0730_JCLive_sf2_file",
+        "0730_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_french_horn",
+      "presets": [
+        "0600_Aspirin_sf2_file",
+        "0600_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_harpsichord",
+      "presets": [
+        "0060_JCLive_sf2_file",
+        "0060_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_oboe",
+      "presets": [
+        "0680_JCLive_sf2_file",
+        "0680_Chaos_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_piano",
+      "presets": [
+        "0000_JCLive_sf2_file",
+        "0000_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_string_ensemble_1",
+      "presets": [
+        "0480_JCLive_sf2_file",
+        "0480_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_synth_bass_1",
+      "presets": [
+        "0380_Chaos_sf2_file",
+        "0380_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_tenor_sax",
+      "presets": [
+        "0660_JCLive_sf2_file",
+        "0660_Aspirin_sf2_file",
+        "0660_Chaos_sf2_file",
+        "0660_GeneralUserGS_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_trombone",
+      "presets": [
+        "0570_Aspirin_sf2_file",
+        "0570_FluidR3_GM_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_trumpet",
+      "presets": [
+        "0560_FluidR3_GM_sf2_file",
+        "0560_JCLive_sf2_file",
+        "0560_Aspirin_sf2_file",
+        "0560_Chaos_sf2_file"
+      ],
+      "network_required": true
+    },
+    {
+      "name": "gm_violin",
+      "presets": [
+        "0400_JCLive_sf2_file",
+        "0400_Aspirin_sf2_file"
+      ],
+      "network_required": true
+    }
+  ]
+}

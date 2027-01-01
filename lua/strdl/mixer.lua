@@ -2,9 +2,13 @@
 --
 -- Preset bus names map to numeric bus ids used by `Pattern#bus`, `busgain`
 -- and `dry`, while each bus chain renders once via `s("bus").n(id)<chain>`.
--- Chains resolve only through the vetted `strdl.effects` library; preset
--- JSON never supplies arbitrary code. Mixer blocks are marker-delimited and
--- replaced in one undo step without evaluating or mutating source bindings.
+-- The default `studio` uses one shared bus so each instrument is evaluated
+-- twice (dry + send), not once per additional bus; multi-bus presets give
+-- each extra bus its own orbit so their delay and reverb controls stay
+-- independent. Chains resolve only through the vetted `strdl.effects`
+-- library; preset JSON never supplies arbitrary code. Mixer blocks are
+-- marker-delimited and replaced in one undo step without evaluating or
+-- mutating source bindings.
 ---@module 'strdl.mixer'
 
 local M = {}
@@ -27,14 +31,13 @@ M.MAX_BLOCK_LINES = 192
 local BUILTIN = {
   studio = {
     buses = {
-      { name = 'delay', chain = 'dub' },
-      { name = 'hall', chain = 'space' },
+      { name = 'fx', chain = 'studio' },
     },
     sends = {
-      intro = { delay = 0.2, hall = 0.15 },
-      verse = { delay = 0.15, hall = 0.25 },
-      chorus = { delay = 0.25, hall = 0.3 },
-      outro = { delay = 0.15, hall = 0.2 },
+      intro = { fx = 0.35 },
+      verse = { fx = 0.4 },
+      chorus = { fx = 0.55 },
+      outro = { fx = 0.35 },
     },
   },
   warm = {
@@ -314,60 +317,71 @@ local function slider_keys(lines, start_row, stop_row, descriptors)
   return keys
 end
 
---- Map live slider values in a mixer block by stable positional keys.
+--- Return the per-preset mixer memory table for one buffer, migrating legacy
+--- single-preset memory in place when present.
 ---@param bufnr bufnr Target buffer.
----@param lines string[] Buffer lines.
----@param start_row number Zero-based first row of the block.
----@param stop_row number Exclusive zero-based last row of the block.
----@return table<string,number> Saved values keyed by stable slider position.
+---@return table Mutable `{ active, order, presets }` memory table.
 ---@private
-local function capture_slider_values(bufnr, lines, start_row, stop_row)
-  local sliders = require('strdl.slider')
-  local descriptors = sliders.refresh(bufnr)
-  local live = sliders.live_values(bufnr)
-  local out = {}
-  for id, key in pairs(slider_keys(lines, start_row, stop_row, descriptors)) do
-    if live[id] then
-      out[key] = live[id]
+local function memory_table(bufnr)
+  local memory = vim.b[bufnr].strdl_mixer_memory
+  if type(memory) ~= 'table' then
+    memory = { active = nil, order = {}, presets = {} }
+    vim.b[bufnr].strdl_mixer_memory = memory
+  elseif type(memory.presets) ~= 'table' then
+    local presets = {}
+    local order = {}
+    if type(memory.preset) == 'string' then
+      presets[memory.preset] = {
+        variant = memory.variant, values = memory.values or {},
+      }
+      order[#order + 1] = memory.preset
     end
+    memory = { active = memory.preset, order = order, presets = presets }
+    vim.b[bufnr].strdl_mixer_memory = memory
   end
-  return out
+  if type(memory.order) ~= 'table' then memory.order = {} end
+  return memory
 end
 
---- Remember the active mixer setting for a buffer.
+--- Return remembered settings for one preset in one buffer.
+---@param bufnr bufnr Target buffer.
+---@param name string Preset name.
+---@return table|nil `{ variant, values }` when remembered.
+---@private
+local function preset_memory(bufnr, name)
+  return memory_table(bufnr).presets[name]
+end
+
+--- Remember the active mixer setting for one preset in one buffer.
 ---@param bufnr bufnr Target buffer.
 ---@param name string Active preset name.
 ---@param variant string Rendered variant (`'static'` or `'sliders'`).
----@param values table<string,number>|nil Saved slider values.
+---@param values table<string,number>|nil Saved values keyed by stable slider id.
 ---@return nil Nothing; stores the setting in `vim.b[bufnr]`.
 ---@private
 local function remember(bufnr, name, variant, values)
-  if vim.api.nvim_buf_is_valid(bufnr) then
-    vim.b[bufnr].strdl_mixer_memory = {
-      preset = name, variant = variant, values = values or {},
-    }
+  if not vim.api.nvim_buf_is_valid(bufnr) then return end
+  local memory = memory_table(bufnr)
+  if memory.presets[name] == nil and #memory.order >= M.MAX_PRESETS then
+    local oldest = table.remove(memory.order, 1)
+    if oldest then memory.presets[oldest] = nil end
   end
+  if memory.presets[name] == nil then
+    memory.order[#memory.order + 1] = name
+  end
+  memory.active = name
+  memory.presets[name] = { variant = variant, values = values or {} }
+  vim.b[bufnr].strdl_mixer_memory = memory
 end
 
---- Restore saved slider values onto the current mixer block.
+--- Restore saved slider values onto the current mixer block by stable id.
 ---@param bufnr bufnr Target buffer.
----@param values table<string,number>|nil Saved values keyed by slider position.
+---@param values table<string,number>|nil Saved values keyed by stable slider id.
 ---@return number Count of restored sliders.
 ---@private
 local function restore_slider_values(bufnr, values)
   if type(values) ~= 'table' or next(values) == nil then return 0 end
-  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local start_row, stop_row = block_bounds(lines)
-  if not start_row then return 0 end
-  local sliders = require('strdl.slider')
-  local descriptors = sliders.refresh(bufnr)
-  local targets = {}
-  for id, key in pairs(slider_keys(lines, start_row, stop_row, descriptors)) do
-    if values[key] then
-      targets[id] = values[key]
-    end
-  end
-  return sliders.restore_values(bufnr, targets)
+  return require('strdl.slider').restore_stable_values(bufnr, values)
 end
 
 --- Locate the `arrange(` block as one-based inclusive line indices.
@@ -607,49 +621,159 @@ local function chain_slots(suffix)
   return slots
 end
 
---- Apply saved positional slider values to a generated bus chain suffix.
----
---- The slider variant of the same vetted chain marks which method arguments
---- are slider-controlled, so fixed numbers stay untouched in both variants.
---- Only numeric literals are substituted; chains remain vetted.
----@param suffix string Generated chain suffix (`static` or `sliders`).
----@param template string|nil Slider-variant chain for the same vetted effect.
----@param values table<string,number>|nil Saved values keyed by slider position.
----@param bus_id number Numeric bus id used for `bus:<id>:<ordinal>` keys.
----@return string Chain suffix with saved values applied.
+--- Locate the first numeric literal inside one argument span.
+---@param text string Source line.
+---@param from number 1-based start of argument text.
+---@param to number 1-based inclusive end of argument text.
+---@return number|nil from 1-based start of the numeric literal.
+---@return number|nil to 1-based inclusive end of the numeric literal.
 ---@private
-local function chain_with_values(suffix, template, values, bus_id)
-  if type(values) ~= 'table' or not template then return suffix end
-  local template_slots = chain_slots(template)
-  local target_slots = chain_slots(suffix)
-  local replacements = {}
-  local ordinal = 0
-  for index, source in ipairs(template_slots) do
-    local target = target_slots[index]
-    if not target or target.method ~= source.method then break end
-    if source.has_slider then
-      ordinal = ordinal + 1
-      local saved = values['bus:' .. bus_id .. ':' .. ordinal]
-      if type(saved) == 'number' and source.min and source.max then
-        local low, high = math.min(source.min, source.max),
-          math.max(source.min, source.max)
-        replacements[#replacements + 1] = {
-          from = target.from,
-          to = target.to,
-          text = fmt(math.max(low, math.min(high, saved))),
+local function numeric_span_at(text, from, to)
+  local arg = text:sub(from, to)
+  local number = arg:match('[%+%-]?%d+%.?%d*')
+  if not number then return nil end
+  local start = arg:find(number, 1, true)
+  return from + start - 1, from + start - 1 + #number - 1
+end
+
+--- Map slider-controlled numeric parameter slots in mixer block lines.
+---
+--- Slots exist in both `static` and `sliders` variants and are keyed by the
+--- same stable semantic names as `slider_keys`, so a persistent slider-id
+--- extmark can follow one parameter across variant rewrites.
+---@param lines string[] Buffer lines containing the block.
+---@param first_row number Zero-based row of the first block line.
+---@param prefix string|nil Preset name prefixed to each semantic key.
+---@return table[] Ordered slots `{ row, col, to, key, min, max }` with 0-based
+---   inclusive byte positions of the numeric literal.
+---@private
+local function block_slots(lines, first_row, prefix)
+  local slots = {}
+  local bus_names = M.bus_effects(lines)
+  local function slot_key(key)
+    return prefix and (prefix .. ':' .. key) or key
+  end
+  for index = first_row + 1, #lines do
+    local line = lines[index]
+    local row = index - 1
+    local dry_var = line:match('^%s*(%w+)%.gain%(')
+    local send_var, send_bus = line:match('^%s*(%w+)%.bus%((%d+)%)%.busgain%(')
+    local bus_prefix = line:match('^s%("bus"%)%.n%(%d+%)')
+    local bus_id = bus_prefix and bus_prefix:match('%((%d+)%)$') or nil
+    if dry_var or send_var then
+      local call = dry_var and '%.gain%(' or '%.busgain%('
+      local _, after_call = line:find(call)
+      local open = after_call and line:find('(', after_call - 1, true)
+      local close = open and matching_paren(line, open)
+      local from, to
+      if close then
+        from, to = numeric_span_at(line, open + 1, close - 1)
+      end
+      if from then
+        slots[#slots + 1] = {
+          row = row, col = from - 1, to = to - 1,
+          key = slot_key(dry_var and ('dry:' .. dry_var .. ':1')
+            or ('send:' .. send_var .. ':' .. send_bus .. ':1')),
+          min = 0, max = 1,
         }
+      end
+    elseif bus_prefix then
+      local suffix = line:sub(#bus_prefix + 1)
+      local orbit_prefix = suffix:match('^%.orbit%(%d+%)')
+      local offset = orbit_prefix and #orbit_prefix or 0
+      if offset > 0 then suffix = suffix:sub(offset + 1) end
+      local template = effects.chain(bus_names[tonumber(bus_id)], true)
+      if template then
+        local sources = chain_slots(template)
+        local targets = chain_slots(suffix)
+        local ordinal = 0
+        for slot_index, source in ipairs(sources) do
+          local target = targets[slot_index]
+          if not target or target.method ~= source.method then break end
+          if source.has_slider then
+            ordinal = ordinal + 1
+            slots[#slots + 1] = {
+              row = row,
+              col = #bus_prefix + offset + target.from - 1,
+              to = #bus_prefix + offset + target.to - 1,
+              key = slot_key('bus:' .. bus_id .. ':' .. ordinal),
+              min = source.min, max = source.max,
+            }
+          end
+        end
       end
     end
   end
-  if #replacements == 0 then return suffix end
-  local out, cursor = {}, 1
-  for _, item in ipairs(replacements) do
-    out[#out + 1] = suffix:sub(cursor, item.from - 1)
-    out[#out + 1] = item.text
-    cursor = item.to + 1
+  return slots
+end
+
+--- Substitute saved stable-id values into generated numeric parameter slots.
+---@param lines string[] Generated block lines.
+---@param slots table[] Slots relative to `lines` with `row`, `col`, `to` and `key`.
+---@param values table<string,number>|nil Live values keyed by stable slider id.
+---@param ids table<string,string>|nil Stable id per semantic slot key.
+---@return nil Nothing; `lines` is mutated in place.
+---@private
+local function apply_values_to_slots(lines, slots, values, ids)
+  local by_line = {}
+  for _, slot in ipairs(slots) do
+    local stable = ids and ids[slot.key]
+    local saved = stable and values and values[stable]
+    if type(saved) == 'number' and slot.min and slot.max then
+      by_line[slot.row + 1] = by_line[slot.row + 1] or {}
+      by_line[slot.row + 1][#by_line[slot.row + 1] + 1] = {
+        from = slot.col + 1, to = slot.to + 1,
+        text = fmt(math.max(slot.min, math.min(slot.max, saved))),
+      }
+    end
   end
-  out[#out + 1] = suffix:sub(cursor)
-  return table.concat(out)
+  for row, replacements in pairs(by_line) do
+    table.sort(replacements, function(a, b) return a.from > b.from end)
+    local line = lines[row]
+    for _, item in ipairs(replacements) do
+      line = line:sub(1, item.from - 1) .. item.text .. line:sub(item.to + 1)
+    end
+    lines[row] = line
+  end
+end
+
+--- Capture parameter values in a mixer block by persistent stable slider id.
+---
+--- Reads the numeric literal inside each parent method so static blocks carry
+--- their last value (including hand edits), then overrides with live tuned
+--- slider values when `slider(...)` calls are present.
+---@param bufnr bufnr Target buffer.
+---@param lines string[] Buffer lines.
+---@param start_row number Zero-based first row of the block.
+---@param stop_row number Exclusive zero-based last row of the block.
+---@param stable_by_key table<string,string> Stable id per preset-prefixed slot key.
+---@param prefix string Preset name used to prefix semantic slot keys.
+---@param capture_literals boolean|nil Read static parent-method literals too.
+---@return table<string,number> Saved values keyed by stable slider id.
+---@private
+local function capture_slider_values(bufnr, lines, start_row, stop_row,
+  stable_by_key, prefix, capture_literals)
+  local out = {}
+  if capture_literals then
+    for _, slot in ipairs(block_slots(lines, start_row, prefix)) do
+      local stable = stable_by_key[slot.key]
+      local text = lines[slot.row + 1] or ''
+      local literal = tonumber(text:sub(slot.col + 1, slot.to + 1))
+      if stable and literal then
+        out[stable] = literal
+      end
+    end
+  end
+  local sliders = require('strdl.slider')
+  local descriptors = sliders.refresh(bufnr)
+  local live = sliders.live_values(bufnr)
+  for id, key in pairs(slider_keys(lines, start_row, stop_row, descriptors)) do
+    local stable = stable_by_key[prefix .. ':' .. key]
+    if stable and live[id] then
+      out[stable] = live[id]
+    end
+  end
+  return out
 end
 
 --- Build the marker-delimited mixer lines for one validated preset.
@@ -661,19 +785,21 @@ end
 --- definitions instead of playing top-level stems. One `s("bus").n(id)<chain>`
 --- per bus renders once. The `sliders` variant replaces dry and send numeric
 --- levels with bounded `slider(...)` calls while keeping `.dry(0)` fixed.
---- Saved values keyed by stable slider position override default levels in
---- both variants so switching between them keeps tuned gains.
+--- Saved values keyed by persistent stable slider id override default levels
+--- in both variants so switching between them keeps tuned gains.
 ---@param lines string[] Existing buffer lines for binding discovery.
 ---@param name string Preset name for the begin marker.
 ---@param preset table Validated preset.
 ---@param variant string|nil `'static'` or `'sliders'`; nil uses each bus's
 ---   variant or `M.DEFAULT_VARIANT`.
----@param values table<string,number>|nil Saved levels keyed by slider position.
+---@param values table<string,number>|nil Saved levels keyed by stable slider id.
+---@param ids table<string,string>|nil Stable id per semantic slot key.
 ---@return string[] Generated block lines.
 ---@return number Number of send stems emitted.
 ---@return table<string,string> Mix pattern name per instrument.
+---@return table[] Parameter slots `{ row, col, to, key, min, max }` relative to block.
 ---@private
-local function build_block(lines, name, preset, variant, values)
+local function build_block(lines, name, preset, variant, values, ids)
   local declared = {}
   local initializers = {}
   local bound = {}
@@ -699,17 +825,13 @@ local function build_block(lines, name, preset, variant, values)
   local mix_names = {}
   --- Render live slider calls for dry and send levels under the sliders variant.
   ---@param value number Bounded 0..1 level.
-  ---@param key string Stable slider position key.
   ---@return string Numeric literal or bounded `slider(...)` expression.
   local stem_variant = variant or M.DEFAULT_VARIANT
-  local function level_expr(value, key)
-    local saved = values and values[key]
-    local level = type(saved) == 'number'
-      and math.max(0, math.min(1, saved)) or value
+  local function level_expr(value)
     if stem_variant == 'sliders' then
-      return 'slider(' .. fmt(level) .. ', 0, 1, 0.05)'
+      return 'slider(' .. fmt(value) .. ', 0, 1, 0.05)'
     end
-    return fmt(level)
+    return fmt(value)
   end
   local strips = 0
   for _, instrument in ipairs(instruments) do
@@ -732,16 +854,15 @@ local function build_block(lines, name, preset, variant, values)
       local dry = math.max(0, 1 - total)
       if dry > 0 then
         stems[#stems + 1] = '  ' .. instrument .. '.gain('
-          .. level_expr(dry, 'dry:' .. instrument .. ':1') .. ')'
+          .. level_expr(dry) .. ')'
       end
       for _, send in ipairs(active) do
         stems[#stems + 1] = string.format('  %s.bus(%d).busgain(%s).dry(0)',
-          instrument, send.id,
-          level_expr(send.level, 'send:' .. instrument .. ':' .. send.id .. ':1'))
+          instrument, send.id, level_expr(send.level))
       end
     else
       stems[#stems + 1] = '  ' .. instrument .. '.gain('
-        .. level_expr(1, 'dry:' .. instrument .. ':1') .. ')'
+        .. level_expr(1) .. ')'
     end
     local mix_var = instrument .. 'Mix'
     local suffix = 2
@@ -762,13 +883,14 @@ local function build_block(lines, name, preset, variant, values)
     local use_sliders = (variant or bus.variant or M.DEFAULT_VARIANT) == 'sliders'
     local chain = effects.chain(bus.chain, use_sliders)
     if chain then
-      chain = chain_with_values(chain, effects.chain(bus.chain, true),
-        values, index)
-      out[#out + 1] = 's("bus").n(' .. tostring(index) .. ')' .. chain
+      local orbit = #preset.buses > 1 and '.orbit(' .. tostring(index) .. ')' or ''
+      out[#out + 1] = 's("bus").n(' .. tostring(index) .. ')' .. orbit .. chain
     end
   end
   out[#out + 1] = M.END_MARK
-  return out, send_count, mix_names
+  local slots = block_slots(out, 0, name)
+  apply_values_to_slots(out, slots, values, ids)
+  return out, send_count, mix_names, slots
 end
 
 --- Merge buffer-added effect buses into a resolved preset.
@@ -827,8 +949,9 @@ end
 --- Never mutates a buffer. Shared by `M.apply` and `strdl.scaffold.generate`.
 ---@param lines string[] Buffer lines for audio binding discovery.
 ---@param name string|nil Preset name; nil uses `opts.default` or `'studio'`.
----@param opts table|nil Options for `M.preset`, `variant`, `extra_buses` and `values`.
----@return table|nil Result `{ lines, sends, mix_names, name, buses }`, or nil.
+---@param opts table|nil Options for `M.preset`, `variant`, `extra_buses`,
+---   `values` (keyed by stable slider id) and `ids` (stable id per slot key).
+---@return table|nil Result `{ lines, sends, mix_names, slots, name, buses }`, or nil.
 ---@return string|nil Error message when the preset or variant is invalid.
 function M.generate(lines, name, opts)
   local variant = type(opts) == 'table' and opts.variant or nil
@@ -846,10 +969,11 @@ function M.generate(lines, name, opts)
     return nil, valid_err
   end
   local values = type(opts) == 'table' and opts.values or nil
-  local block, send_count, mix_names =
-    build_block(lines, resolved, preset, variant, values)
+  local ids = type(opts) == 'table' and opts.ids or nil
+  local block, send_count, mix_names, slots =
+    build_block(lines, resolved, preset, variant, values, ids)
   return { lines = block, sends = send_count, mix_names = mix_names,
-    name = resolved, buses = #preset.buses }, nil
+    slots = slots, name = resolved, buses = #preset.buses }, nil
 end
 
 --- Apply, refresh, restore or remove one mixer preset in a Strudel buffer.
@@ -864,8 +988,8 @@ end
 ---@param bufnr bufnr Target buffer.
 ---@param name string|nil Preset name, `'off'` to remove, or nil to refresh/restore.
 ---@param opts table|nil Options passed to `M.preset` plus `variant` (`'static'`
----   or `'sliders'`).
----@return table|nil Result `{ applied, name, buses, sends }`, or nil on error.
+---   or `'sliders'`) and `capture_literals` (read static parent-method values).
+---@return table|nil Result `{ applied, name, variant, buses, sends }`, or nil on error.
 ---@return string|nil Error message.
 function M.apply(bufnr, name, opts)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
@@ -877,27 +1001,34 @@ function M.apply(bufnr, name, opts)
   end
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local start_row, stop_row = block_bounds(lines)
-  local memory = vim.b[bufnr].strdl_mixer_memory
+  local memory = memory_table(bufnr)
   local active_name = start_row
     and lines[start_row + 1]:sub(#M.BEGIN_PREFIX + 1) or nil
+  local sliders = require('strdl.slider')
+  local stable_by_key = sliders.bind_slots(bufnr,
+    start_row and block_slots(lines, start_row, active_name) or {})
   local captured = start_row
-    and capture_slider_values(bufnr, lines, start_row, stop_row) or {}
+    and capture_slider_values(bufnr, lines, start_row, stop_row,
+      stable_by_key, active_name,
+      type(opts) == 'table' and opts.capture_literals == true)
+    or {}
   if name == nil and start_row then
     name = active_name
     if variant == nil then
       variant = block_variant(lines, start_row, stop_row)
     end
-  elseif name == nil and memory and memory.preset then
-    name = memory.preset
-    if variant == nil then
-      variant = memory.variant
+  elseif name == nil and memory.active then
+    local entry = memory.presets[memory.active]
+    name = memory.active
+    if variant == nil and entry then
+      variant = entry.variant
     end
   end
   if type(name) == 'string' and name:lower() == 'off' then
     if start_row then
-      local off_values = capture_slider_values(bufnr, lines, start_row, stop_row)
+      local entry = preset_memory(bufnr, active_name)
       remember(bufnr, active_name, block_variant(lines, start_row, stop_row),
-        next(off_values) ~= nil and off_values or (memory and memory.values))
+        next(captured) ~= nil and captured or (entry and entry.values))
       local from, to = start_row, stop_row
       if from > 0 and lines[from] == '' then
         from = from - 1
@@ -917,17 +1048,21 @@ function M.apply(bufnr, name, opts)
     apply_opts.extra_buses = vim.b[bufnr].strdl_mixer_extra_buses
   end
   local target_name = name or apply_opts.default or 'studio'
-  apply_opts.values = {}
-  if active_name == target_name
-    or (memory ~= nil and memory.preset == target_name) then
-    apply_opts.values = next(captured) ~= nil and captured
-      or (memory and memory.values or {})
+  if start_row and active_name and active_name ~= target_name
+    and next(captured) ~= nil then
+    remember(bufnr, active_name, block_variant(lines, start_row, stop_row),
+      captured)
   end
+  local entry = preset_memory(bufnr, target_name)
+  apply_opts.values = (active_name == target_name and next(captured) ~= nil)
+    and captured or (entry and entry.values or {})
+  apply_opts.ids = sliders.stable_ids_by_key(bufnr)
   local generated, gen_err = M.generate(lines, name, apply_opts)
   if not generated then
     return nil, gen_err
   end
   local block = generated.lines
+  local rel_slots = generated.slots
   local send_count = generated.sends
   local mix_names = generated.mix_names
   local resolved = generated.name
@@ -965,18 +1100,29 @@ function M.apply(bufnr, name, opts)
     end
   end
   apply_arrange(bufnr, arrange_snapshot, mix_names)
-  if next(apply_opts.values) ~= nil then
-    restore_slider_values(bufnr, apply_opts.values)
-  end
   local current = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local current_start, current_stop = block_bounds(current)
   if current_start then
-    local live = capture_slider_values(bufnr, current, current_start, current_stop)
-    remember(bufnr, resolved, variant or block_variant(current, current_start, current_stop),
+    local absolute_slots = {}
+    for _, slot in ipairs(rel_slots) do
+      absolute_slots[#absolute_slots + 1] = {
+        row = current_start + slot.row, col = slot.col, key = slot.key,
+      }
+    end
+    sliders.bind_slots(bufnr, absolute_slots)
+    sliders.refresh(bufnr)
+    if next(apply_opts.values) ~= nil then
+      restore_slider_values(bufnr, apply_opts.values)
+    end
+    local live = sliders.stable_values(bufnr)
+    local rendered = variant or block_variant(current, current_start, current_stop)
+    remember(bufnr, resolved, rendered,
       next(live) ~= nil and live or apply_opts.values)
+    return { applied = true, name = resolved, variant = rendered,
+      buses = generated.buses, sends = send_count, unchanged = unchanged }, nil
   end
-  return { applied = true, name = resolved, buses = generated.buses,
-    sends = send_count, unchanged = unchanged }, nil
+  return { applied = true, name = resolved, variant = variant or M.DEFAULT_VARIANT,
+    buses = generated.buses, sends = send_count, unchanged = unchanged }, nil
 end
 
 --- Toggle the global mixer preset for one buffer, remembering its setting.
@@ -996,6 +1142,39 @@ function M.toggle(bufnr, opts)
     return M.apply(bufnr, 'off', opts)
   end
   return M.apply(bufnr, nil, opts)
+end
+
+--- Toggle the static/sliders variant of one mixer preset in a buffer.
+---
+--- Switches the active or named preset's bus chains between `slider(...)` calls
+--- and fixed numeric literals inside the same parent methods. Live tuned
+--- slider values (or the last static literal) are carried through stable slot
+--- ids so the parent method keeps the last value on either side of the toggle.
+---@param bufnr bufnr Target buffer.
+---@param name string|nil Preset name; nil uses the active block's preset.
+---@param opts table|nil Options passed to `M.apply` (`default`, `file`, ...).
+---@return table|nil Result from `M.apply` plus the rendered `variant`, or nil.
+---@return string|nil Error message.
+function M.toggle_variant(bufnr, name, opts)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return nil, 'invalid mixer buffer'
+  end
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local start_row, stop_row = block_bounds(lines)
+  local active_name = start_row
+    and lines[start_row + 1]:sub(#M.BEGIN_PREFIX + 1) or nil
+  local target = type(name) == 'string' and name ~= '' and name
+    or active_name or (type(opts) == 'table' and opts.default) or 'studio'
+  local remembered = preset_memory(bufnr, target)
+  local current = active_name == target and start_row
+    and block_variant(lines, start_row, stop_row)
+    or (remembered and remembered.variant) or M.DEFAULT_VARIANT
+  local next_variant = current == 'sliders' and 'static' or 'sliders'
+  local apply_opts = type(opts) == 'table'
+    and vim.tbl_extend('force', {}, opts) or {}
+  apply_opts.variant = next_variant
+  apply_opts.capture_literals = true
+  return M.apply(bufnr, target, apply_opts)
 end
 
 --- Add one vetted effect bus to the active mixer, wired to every audio track.

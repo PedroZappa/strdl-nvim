@@ -5167,8 +5167,8 @@ the remaining release-precondition defects:
   no High/Critical issue.
 - `NO_COLOR=1 make verify` passed 1229/1229 checks across 74 specs with 360
   documented files, strict JS types, 80-column Markdown, whitespace and
-  structured health clean. Annotated tag authorization and required CI run on
-  the candidate commit remain operator-gated.
+  structured health clean. That candidate was later folded into the published
+  `v1.10.0` release at `a8a44f3` (2026-12-31).
 
 ## R-142 latency baseline harness (2026-12-29)
 
@@ -5915,18 +5915,18 @@ minor candidate on `main`, with remediation and regression coverage:
   frame median 0.001 ms, 0 overruns), `NO_COLOR=1 make perf-latency`
   (`evaluate_muted` p50 102.48 ms / p95 103.36 ms, advisory only), and
   `make real-mixer` (6/6 shapes, zero eval errors) all passed.
-- **Operator blockers remaining:** walk MX009 (`make mixer-wizard
-  ARGS="--only MX009-bus-slider-colors --run"`), run required CI on the final
-  candidate commit, reconcile the `main` / `dev` branch flow and release
-  grouping, then authorize the tag and GitHub release. No Git-mutating command,
-  tag, push or publication was performed by this audit.
+- **Operator blockers as of 2026-12-30 (all resolved in `v1.10.0`):** walk
+  MX009 (`make mixer-wizard ARGS="--only MX009-bus-slider-colors --run"`), run
+  required CI on the final candidate commit, reconcile the `main` / `dev`
+  branch flow and release grouping, then authorize the tag and GitHub release.
+  No Git-mutating command, tag, push or publication was performed by this audit.
 
 ### Scaffold studio mixer (2026-12-30)
 
 - `lua/strdl/scaffold.generate` now embeds the shared built-in `studio` mixer
   from `strdl.mixer.generate` by default (`mixer = 'off'` opts out), routing
-  `arrange` through dry-compensated `<section>Mix` strips wired to the `dub`
-  delay and `space` hall buses. `scaffold.arrange_sections` maps generated
+  `arrange` through dry-compensated `<section>Mix` strips wired to one shared
+  `studio` delay-and-hall bus. `scaffold.arrange_sections` maps generated
   `<section>Mix` tokens back to canonical section names so notices, the HUD
   and statuslines keep `intro` / `verse` / `chorus` / `outro`.
 - `strdl.mixer.remember_arrange` and `restore_arrange` strip generated `Mix`
@@ -5992,9 +5992,10 @@ minor candidate on `main`, with remediation and regression coverage:
   The first attempt cancelled the `macos-latest` / `stable` job with no steps
   (runner cancellation); `gh run rerun 52966324712 --failed` completed 4/4
   green. Advisory jobs remain skipped by default.
-- Remaining operator gate: authorize the annotated `v1.10.0` tag, its push,
-  and GitHub release publication. A fresh human wizard verdict for the new
-  variant-switch flow is not yet recorded.
+- Release completed: annotated tag `v1.10.0` created on `main` at `a8a44f3`,
+  pushed, and published as the GitHub release on 2026-12-31. Further work
+  lands on `dev`; the fresh human wizard verdict for the variant-switch flow
+  is tracked below.
 
 ### Post-`v1.10.0` wizard extension (2026-12-31)
 
@@ -6007,3 +6008,166 @@ minor candidate on `main`, with remediation and regression coverage:
   `docs/MIXER_MANUAL.md` records the 13-case catalog and the focused rerun.
 - The 12 pre-existing human passes remain recorded; MX012 awaits an operator
   verdict (`make mixer-wizard ARGS="--only MX012-variant-value-memory --run"`).
+
+### Anchored live console float and Settings status (ADR-0101, 2026-12-31)
+
+- Removed the sidebar `console` tab; `:StrdlConsole` (`strdl.console()`)
+  toggles `lua/strdl/console_float.lua`, a non-focusable, mouse-transparent
+  bottom-right float anchored one cell inside the code buffer. It shares
+  `strdl.logs.format_entry` with `:StrdlLogs` and refreshes on `User StrdlLog`
+  while open; `:StrdlSidebar` and `reference.sidebar.default_section` now
+  accept five sections.
+- Moved the former console tab's live status, advisory counters and event
+  schemas into Settings without duplicating config rows (`runtime.provider`,
+  `visual.enable`, `auto-eval mode`). No helper process or network is needed.
+- Deterministic coverage: `tests/visual/console_float_spec.lua` (insets with
+  sidebar open/closed, live `StrdlLog` refresh, bounded newest-eight lines,
+  level highlighting, Neovim 0.11 `noautocmd` rules), plus updated
+  `tests/unit/sidebar_spec.lua`, `tests/unit/api_spec.lua`,
+  `tests/ux/surface_docs_spec.lua` and `tests/ux/onboarding_spec.lua`
+  (five tabs, 60 commands, no duplicated Settings rows).
+
+### R-148 variant-switch hardening (2026-12-31)
+
+Operator-selected follow-ups to R-148, landed on `dev` after `v1.10.0`:
+
+- **Precision (keep as-is):** live slider values are not step-quantized on
+  capture; generated literals use six decimals, so off-step values drift by
+  at most 1e-6 across a variant round trip, documented in
+  `docs/MIXER_MANUAL.md` and `doc/strdl.txt`.
+- **Persistent slider-id extmarks:** `strdl.slider` gained a dedicated
+  `strdl_slider_ids` namespace and public `bind_slots`, `stable_ids`,
+  `stable_ids_by_key`, `stable_values`, `restore_stable_values` and
+  `clear_ids` API. Semantic keys prefixed with the preset name reserve
+  stable integer extmark ids across variant switches, `off`/`toggle`,
+  preset swaps and line insertions above the block; reserved ids stay
+  available for rebinding (bounded at `MAX_SLIDERS * 2`) so future
+  slider-backed instrument presets can key values by persistent id.
+  `slider.refresh` carries live values by stable id when UTF-16 offsets shift.
+- **Per-preset memory:** `vim.b[bufnr].strdl_mixer_memory` now holds
+  `{ active, order, presets }` capped at `M.MAX_PRESETS`, migrating legacy
+  single-preset memory in place. Leaving a preset saves its live tuned
+  values under that preset's stable ids.
+- **Vetting diagnostics:** `strdl.effects.reject_reason` reports why an
+  unvetted chain failed (out-of-bounds value, altered bounds/step, method
+  drift, fixed-argument edit, call-count mismatch); `valid_mixer_block`
+  propagates that reason into `scaffold.validate` errors.
+- **Verification:** new regression specs in `tests/unit/slider_spec.lua`,
+  `tests/unit/mixer_spec.lua`, `tests/unit/effects_spec.lua` and
+  `tests/unit/scaffold_spec.lua`; `NO_COLOR=1 make verify` green and
+  `NO_COLOR=1 make real-mixer` 8/8 shapes (including tuned static and tuned
+  slider code generated across a variant round trip) with zero `eval_error`.
+- MX012 (`make mixer-wizard ARGS="--only MX012-variant-value-memory --run"`)
+  still awaits an operator human verdict.
+
+### Instrument presets in the setup wizard (2026-12-31)
+
+Operator asked for `:StrdlScaffoldWizard` / `<leader>sW` to be more complete
+by asking which instrument preset to generate. Previously bundled styles chose
+voices silently and `custom` mode asked four separate lead-instrument prompts
+restricted to the four built-in superdough synths.
+
+- `lua/strdl/scaffold.lua` gained bounded `INSTRUMENT_PRESETS` (`classic`,
+  `warm`, `bright`, `brass`, `keys`) mapping the four section leads and the
+  voiced optional layers (`bass`, `counter`, `chords`) across allow-listed
+  synths and registered GM soundfonts (`gm_tenor_sax`, `gm_trumpet`,
+  `gm_acoustic_bass`, `gm_electric_piano_1`). Bass voices stay within the
+  generator's vetted bass allow-list so every preset passes `M.validate`.
+- The setup wizard asks how many instrument presets to combine (1-5) and then
+  repeatable picks, assigning chosen presets to successive sections and merging
+  layer voices in order; `custom` adds a manual per-section lead prompt. See
+  "Wizard prompt UX, preset picks and named sections" below for the final
+  prompt flow, section naming, opt-in `make scaffold-setup-wizard` walk and
+  regressions. `M.defaults()` exposes `instrument_presets`.
+- Deterministic specs in `tests/unit/scaffold_spec.lua` cover all five presets
+  and their lead/layer voices, `provisional_options` previews, named vs `custom`
+  preset prompt sequences, and updated prompt counts.
+  `scripts/scaffold-wizard.mjs` case `S042-style-bundle` walks the `house`
+  flow with the `brass` preset;
+  `docs/SCAFFOLD_MANUAL.md`, `docs/SCAFFOLD_SETUP_MANUAL.md`,
+  `docs/USER_MANUAL.md`, `docs/COMMANDS.md`, `README.md` and `doc/strdl.txt`
+  document the wizard.
+- Verification: `NO_COLOR=1 make verify` green (1380/1380 checks, 81/81 specs,
+  docs-check, strict JS types, 80-column Markdown, whitespace, structured
+  health). Bundled GM soundfonts require network access at playback time and
+  remain silent offline; built-in synth presets are fully offline.
+
+### Mixer preset variant toggle and command evaluation (ADR-0102, 2026-12-31)
+
+Operator reported that `:StrdlMixer studio toggle` did nothing and asked for a
+slider toggle that keeps the last value in the parent method (or the live
+slider value), rewrites the buffer and evaluates it.
+
+- `:StrdlMixer <preset> toggle` dispatches to `strdl.mixer_toggle_variant(name)`
+  and flips that preset's `sliders`/`static` variant. Bare `:StrdlMixer toggle`
+  keeps its remove/restore memory contract. Every successful `:StrdlMixer`
+  edit calls `strdl.eval({ scope = 'buffer', bufnr = current })`; invalid
+  arguments never evaluate. Second-argument completion now offers `toggle`.
+- `strdl.mixer.toggle_variant` passes `capture_literals = true` to `M.apply`,
+  so static parent-method literals (including hand edits) become slider values
+  on the way back, while live tuned slider values take precedence in both
+  directions. `M.apply` does not read static literals unless that flag is set,
+  so `:StrdlMixerBus` dry compensation is never frozen from an older block.
+- Deterministic coverage: `tests/unit/mixer_spec.lua` round-trips tuned dry
+  and bus sliders into parent literals and back, and checks a hand-edited
+  static literal; `tests/unit/mixer_command_spec.lua` checks command dispatch,
+  whole-buffer evaluation, invalid arguments and completion;
+  `tests/ux/surface_docs_spec.lua` covers the new API export.
+- Verification: `NO_COLOR=1 make verify` green (1365/1365 checks, 81/81
+  specs, 389 documented files, strict JS types, 80-column Markdown,
+  whitespace, structured health); `NO_COLOR=1 make real-mixer` 8/8 bus-model
+  shapes with zero `eval_error`. `tests/unit/scaffold_spec.lua` showed
+  intermittent prompt-sequence failures from the uncommitted instrument-preset
+  wizard work on some runs, unrelated to the mixer changes.
+
+### Opt-in mixer variant toggle wizard (ADR-0102, 2026-12-31)
+
+- Added `scripts/mixer-variant-wizard.mjs` and `docs/MIXER_VARIANT_MANUAL.md`
+  as an opt-in human walk of `:StrdlMixer <preset> toggle`, tuned-value carry,
+  evaluation after every edit, edge cases and stress. The frozen catalog has
+  three escalating tiers (T1 baseline, T2 edge cases, STRESS churn) and
+  thirteen cases; `scripts/menu.mjs` exposes `make mixer-variant-wizard` with
+  a hidden alias, never in `check`, `verify` or CI.
+- `tests/helper/mixer-variant-wizard.test.mjs` gates unique escalating ids,
+  fixture rendering, needle coverage, `--only` / `--tier` / `--resume`,
+  versioned JSONL verdicts, deterministic `--list` / `--help` and a loud TTY
+  guard for `--run`; `tests/helper/menu.test.mjs` checks catalog/alias agreement
+  and local script existence.
+
+### Wizard prompt UX, preset picks and named sections (2026-12-31)
+
+- The default wizard no longer runs `messages clear` plus a blank `echo` before
+  each prompt. Those commands were left over from the `vim.fn.inputlist`
+  prompts and triggered Neovim's "Press ENTER or type command to continue"
+  prompt under `cmdheight = 0`; the built-in fuzzy float picker needs no
+  command-area cleanup. Regression in `tests/unit/scaffold_spec.lua` asserts
+  the default flow emits no message commands and opens the float directly.
+- `create` mode now asks for an instrument-preset count (1-5) and that many
+  repeatable preset picks, with `Done` to stop early. Chosen presets supply
+  lead voices for successive sections (cycling) and merge layer voices in
+  order. `custom` mode additionally asks for a section count (1-8) and one
+  name per section; blank input keeps the positional preset name, repeats get
+  an id starting at 1, and duplicate or reserved names re-prompt.
+- Generator options gained bounded `sections`; motifs, voices, gains and
+  arrangement arcs map to built-in slots by section position, and
+  `M.validate` derives section names from the `arrange` block.
+- Verification: `NO_COLOR=1 nvim --headless --clean -u tests/minimal_init.lua
+  -c 'lua dofile("tests/unit/scaffold_spec.lua")' -c 'qa!'` passed 30/31
+  checks (the remaining check depends on concurrent mixer fixture work);
+  pty reproduction with the operator's real Neovim config showed the float
+  opening directly without the hit-enter prompt.
+- Added the opt-in `scripts/scaffold-setup-wizard.mjs` and
+  `docs/SCAFFOLD_SETUP_MANUAL.md` (`make scaffold-setup-wizard`) with 11
+  escalating cases across T1 (direct float entry, single and multiple presets),
+  T2 (early Done, blank-name repeat ids, name validation, custom per-section
+  voices, cancellation) and STRESS (eight sections, five presets with eight
+  sections, repeated runs and undo). `scripts/menu.mjs` exposes the catalog
+  entry and `tests/helper/scaffold-setup-wizard.test.mjs` gates case shape,
+  escalation, rendered fixtures, selectors, JSONL verdicts and CLI guards.
+- Phase 3 extended `How many sections?` and per-section names to bundled
+  starting styles (previously custom-only). Both styles now share
+  `append_section_steps`; bundled motifs, layers and tempo remain style-driven
+  while section names map to built-in slots by position. Added
+  `SS012-bundled-named-sections` to `scripts/scaffold-setup-wizard.mjs` (12
+  cases) and a bundled named-section regression in
+  `tests/unit/scaffold_spec.lua`; 32/32 scaffold specs pass.

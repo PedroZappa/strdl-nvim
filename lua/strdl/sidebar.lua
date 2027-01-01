@@ -1,6 +1,6 @@
 --- Native tabbed sidebar for Strudel editing and reference.
 --
--- Renders six sections (patterns, sounds, reference, console, settings and export)
+-- Renders five sections (patterns, sounds, reference, settings and export)
 -- in a non-focusing split with pinned header and footer overlays. The footer
 -- keeps the help hint in view even when the window shrinks or the content
 -- scrolls. On the reference tab the header also pins the Current row
@@ -48,10 +48,10 @@ local dashboard = require('strdl.dashboard')
 local eval_module = require('strdl.eval')
 local workspace = require('strdl.workspace')
 local samples = require('strdl.samples')
+local sound_voices = require('strdl.sound_voices')
 local config = require('strdl.config')
 local audio_devices = require('strdl.audio_devices')
 local status_module = require('strdl.status')
-local logs = require('strdl.logs')
 local perf = require('strdl.perf')
 local events = require('strdl.events')
 local ui = require('strdl.ui')
@@ -67,7 +67,7 @@ local FILTER_AUGROUP = 'strdl_sidebar_filter'
 local AUGROUP = 'strdl_sidebar'
 local WIN_AUGROUP = 'strdl_sidebar_window'
 local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
-local SECTIONS = { 'patterns', 'sounds', 'reference', 'console', 'settings', 'export' }
+local SECTIONS = { 'patterns', 'sounds', 'reference', 'settings', 'export' }
 local SECTION_SET = {}
 for _, section in ipairs(SECTIONS) do
   SECTION_SET[section] = true
@@ -90,10 +90,9 @@ end
 local DEFAULT_SECTION = 'reference'
 local SECTION_INFO = {
   patterns = 'Trusted .strudel and .strdl files under the workspace root and configured snippet roots. Enter opens a file without evaluating it.',
-  sounds = 'Local samples, offline synths, and display-only network maps: hover or K shows details for maps and synths, Enter opens a map float or a snippet, i inserts the snippet at the code cursor. The bottom row adds a session-only custom map.',
+  sounds = 'Local samples, offline synths, display-only network maps, and name-only voice category folders: o toggles a voice folder, / filters it, hover or K shows details, Enter opens a map float or inserts a handle, i inserts the snippet at the code cursor. The bottom row adds a session-only custom map.',
   reference = 'Current word, categorized method catalogue, and resource links. Enter opens detail, i copies an example, / live-filters by name, synonym or tag.',
-  console = 'Runtime status, live set, bounded recent logs, advisory counters, and event schemas. R refreshes this section.',
-  settings = 'Read-only configuration values and existing safe toggles. No config write or persistence occurs here.',
+  settings = 'Configuration values, safe toggles, live runtime status, advisory counters and event schemas. :StrdlConsole shows live console output. No config write or persistence occurs here.',
   export = 'Bounded local view of the configured export directory and WAV/PNG/event gates. Enter on an action delegates to the existing export API; no export happens on open or selection.',
 }
 local KEY_HELP = {
@@ -112,7 +111,7 @@ local KEY_HELP = {
   { '/', 'live-filter the catalogue by name, synonym or tag' },
   { 'i', 'insert an example or sound snippet at the code cursor' },
   { 'p/P', 'preview the file under the cursor (arrows keep moving)' },
-  { 'o', 'toggle a pattern folder or reference category' },
+  { 'o', 'toggle a pattern folder, voice category or reference category' },
   { 'h', 'previous reference method column' },
   { 'l', 'next reference method column' },
   { 's/S', 'open a pattern or resource in a vertical split' },
@@ -120,8 +119,11 @@ local KEY_HELP = {
   { 'd', 'create a new pattern folder in the current folder' },
   { 'N', 'toggle relative line numbers in the sidebar' },
   { 'R', 'refresh the current section' },
-  { '+', 'widen the sidebar' },
-  { '-', 'narrow the sidebar' },
+  { '+', 'widen the sidebar by 2 columns' },
+  { '-', 'narrow the sidebar by 2 columns' },
+  { '] / [', 'coarse widen / narrow by 12 columns' },
+  { 'm / M', 'minimum / maximum sidebar width' },
+  { '<leader>1..4', 'snap to 1, 2, 3 or 4 reference method columns' },
   { '<LeftDrag>', 'resize by dragging the left edge' },
   { 'q', 'dismiss an open float, then close the sidebar' },
   { '<Esc>', 'close the sidebar' },
@@ -160,7 +162,8 @@ local SAMPLE_MAPS_MODULE = require('strdl.sample_maps')
 local MAX_RECENT_EVALS = 3
 local MAX_SOUNDS = 32
 local MAX_CUSTOM_MAPS = 16
-local MAX_LOG_LINES = 6
+local MAX_VOICE_FOLDERS = 11
+local MAX_VOICES_PER_FOLDER = 24
 local MAX_TREE_LINES = 80
 local MAX_PREVIEW_LINES = 60
 -- Reference methods use as many columns as stay readable in the sidebar, up
@@ -1179,6 +1182,17 @@ local function method_column_count()
   return count
 end
 
+--- Clamp a sidebar width to the supported range.
+--
+-- The lower bound keeps the tab titles readable in at most two rows and a
+-- single-column reference entry unwrapped; see `config.MIN_SIDEBAR_WIDTH`.
+---@param width number Requested width.
+---@return number Integer width between the readable minimum and 100 inclusive.
+---@private
+local function clamp_width(width)
+  return math.max(MIN_WIDTH, math.min(100, math.floor(width)))
+end
+
 --- Measure a value's displayed width using Neovim's cell rules.
 --
 ---@param text any Value to measure.
@@ -2098,9 +2112,10 @@ end
 ---@param sound_meta_at table Row-to-sound-metadata map to populate.
 ---@param key_at table Row-to-key metadata map to populate.
 ---@param resource_at table Row-to-resource map to populate.
+---@param node_at table Row-to-fold-node map to populate.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
-local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_at, resource_at)
+local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_at, resource_at, node_at)
   section('Sounds')
   add('  local samples:')
   local shown = 0
@@ -2145,6 +2160,55 @@ local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_a
   end
   add('  registered by the hidden page (ADR-0031); not fetched by the sidebar')
 
+  -- Name-only voice folders from the pinned LSP snapshot (ADR-0103).
+  -- Folders reuse the Reference tab's `state.expanded` and `node_at` mechanics.
+  section('Voice Categories')
+  local filter = state.section == 'sounds' and state.filter or ''
+  local categories = sound_voices.categories({ filter = filter })
+  local shown_folders = 0
+  for _, category in ipairs(categories) do
+    if shown_folders >= MAX_VOICE_FOLDERS then
+      break
+    end
+    local id = 'sounds/' .. category.id
+    local expanded = state.expanded[id] == true
+      or (filter ~= '' and category.count > 0)
+    local fold = glyph(expanded and 'dir_open' or 'dir_closed')
+    local prefix = '  ' .. fold .. ' '
+    local label = category.id .. '  (' .. category.count .. ')'
+    add(prefix .. label)
+    node_at[#lines] = {
+      type = 'directory', id = id, category = category.id,
+      count = category.count, network = category.network,
+    }
+    key_at[#lines] = { col = #prefix, len = #category.id }
+    shown_folders = shown_folders + 1
+    if expanded then
+      local folder_entries = sound_voices.entries({
+        category = category.id, filter = filter,
+      })
+      for index, entry in ipairs(folder_entries) do
+        if index > MAX_VOICES_PER_FOLDER then
+          break
+        end
+        add('    ' .. entry.name)
+        sound_at[#lines] = entry.name
+        sound_meta_at[#lines] = {
+          kind = 'voice', name = entry.name,
+          category = entry.category, origin = entry.origin,
+          source = entry.source, network = entry.network,
+        }
+        key_at[#lines] = { col = 4, len = #entry.name }
+      end
+      if #folder_entries > MAX_VOICES_PER_FOLDER then
+        add('    + ' .. (#folder_entries - MAX_VOICES_PER_FOLDER) .. ' more')
+      end
+    end
+  end
+  if #categories == 0 then
+    add('    no matching voice categories')
+  end
+
   section('Custom Sample Maps (Session-Only)')
   local custom = state.custom_maps or {}
   for index, map in ipairs(custom) do
@@ -2171,32 +2235,31 @@ local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_a
   key_at[#lines] = { col = 4, len = #add_label }
 end
 
--- Local explanations for console keys, used by the hover float. They mirror
--- doc/strdl.txt and SPEC.md; nothing here reads a file or fetches docs.
-local CONSOLE_DETAIL = {
+-- Local explanations for live status and schema keys in the settings hover
+-- float. They mirror doc/strdl.txt and SPEC.md; nothing here reads a file.
+local LIVE_DETAIL = {
   state = 'Runtime session state reported by the active provider. `absent` means no helper has connected.',
-  provider = 'Backend selected in config: `headless` (hidden Node/Chromium helper), `custom` or `noop`. A change applies to the next session.',
   consent = 'Audio consent for this session: `not granted`, `prompt configured` or `granted`. Audio starts only after :StrdlEnableAudio / strdl.grant_autoplay().',
   session = 'Identifier of the current runtime session; the default comes from config.',
+  attached = 'True when the client is attached to the helper transport. `disconnect` detaches without killing the helper.',
   evaluating = 'True while an evaluation is in flight in the hidden runtime.',
   pending = 'True while an eval request is queued behind another one; the in-flight policy is `latest`.',
-  logs = 'Count of bounded runtime log entries kept in the local ring buffer; :StrdlLogs shows the entries.',
-  attached = 'True when the client is attached to the helper transport. `disconnect` detaches without killing the helper.',
-  ['auto-eval'] = 'Auto-eval mode: `refresh_only` refreshes a running set only; `autostart` is opt-in and still requires audio consent.',
-  visuals = 'True when inline image visuals are enabled for Strudel code.',
+  ['auto-eval'] = 'Auto-eval state: `refresh_only` refreshes a running set only; `autostart` is opt-in and still requires audio consent.',
   muted = 'True when the active session is muted. Muting does not change audio consent.',
+  logs = 'Count of bounded runtime log entries kept in the local ring buffer; :StrdlConsole streams them live and :StrdlLogs shows full entries.',
   ['recent evaluations'] = 'Up to three most recent evaluations with scope, buffer number and success flag; history is bounded by runtime.history.max_entries.',
   eval = 'Advisory local eval counter: triggered, completed, cancelled and superseded evaluations. Never transmitted.',
   frame = 'Advisory local frame counter: frames received, queued, dropped and decoded. Never transmitted.',
   event = 'Advisory local event counter: events received, dispatched, dropped and emitted as user autocmds. Never transmitted.',
 }
 
---- Render runtime status, live set, logs and advisory counters.
+--- Render live runtime status, advisory counters and event schemas in Settings.
 --
--- Collects each subsection through `pcall` so a failing subsystem renders an
--- `unavailable` line instead of breaking the sidebar. All data is read-only;
--- `R` refreshes this section. Every labelled row also receives a local
--- explanation in `console_at` for the hover float.
+-- Includes only dynamic values that have no matching configuration row in
+-- Settings, so no information is duplicated. Each subsystem is collected
+-- through `pcall` so a failure renders `unavailable` instead of breaking the
+-- sidebar. All data is read-only; `R` refreshes it and `:StrdlConsole` streams
+-- log entries live.
 ---@param lines string[] Accumulator of rendered lines.
 ---@param add callback Appender used instead of writing `lines` directly.
 ---@param section callback Section-title callback.
@@ -2204,8 +2267,8 @@ local CONSOLE_DETAIL = {
 ---@param console_at table Row-to-detail metadata map to populate.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
-local function render_console(lines, add, section, key_at, console_at)
-  --- Append a labelled key/value console row.
+local function render_live_status(lines, add, section, key_at, console_at)
+  --- Append a labelled key/value live-status row.
   --
   -- Records the label span in `key_at` for highlighting and its explanation in
   -- `console_at` for hover.
@@ -2215,56 +2278,26 @@ local function render_console(lines, add, section, key_at, console_at)
   local function add_key(name, value)
     add('  ' .. name .. ': ' .. tostring(value))
     key_at[#lines] = { col = 2, len = #name }
-    console_at[#lines] = { label = name, detail = CONSOLE_DETAIL[name] }
+    console_at[#lines] = { label = name, detail = LIVE_DETAIL[name] }
   end
-  section('Console')
+  section('Runtime Status')
   local ok_status, live = pcall(status_module.build, {})
   if ok_status then
     add_key('state', live.state)
-    add_key('provider', live.provider)
     add_key('consent', live.consent)
     add_key('session', live.session)
-    add_key('evaluating', live.evaluating)
-    add_key('pending', live.pending_eval)
+    add_key('attached', tostring(live.attached == true))
+    add_key('evaluating', tostring(live.evaluating == true))
+    add_key('pending', tostring(live.pending_eval == true))
+    local eval_ok, auto_eval = pcall(eval_module.auto_eval_enabled)
+    add_key('auto-eval', eval_ok and tostring(auto_eval) or 'unavailable')
+    local api_ok, api = pcall(require, 'strdl.api')
+    add_key('muted', api_ok and tostring(api.muted()) or 'unavailable')
     add_key('logs', live.log_count)
   else
     add('  status unavailable')
   end
-
-  section('Live Set')
-  --- Append a labelled live-set row.
-  --
-  -- Shows a trailing colon when the value is nil and records the label span
-  -- and hover explanation.
-  ---@param name string Key label.
-  ---@param value any Display value.
-  ---@private
-  local function add_live_key(name, value)
-    add('  ' .. name .. (value ~= nil and (': ' .. tostring(value)) or ':'))
-    key_at[#lines] = { col = 2, len = #name }
-    console_at[#lines] = { label = name, detail = CONSOLE_DETAIL[name] }
-  end
-  local ok_live, live = pcall(function()
-    return dashboard.state() or {}
-  end)
-  if ok_live then
-    add_live_key('state', live.state)
-    add_live_key('provider', live.provider)
-    add_live_key('consent', live.consent)
-    add_live_key('session', live.session)
-    add_live_key('attached', tostring(live.attached == true))
-    add_live_key('evaluating', tostring(live.evaluating == true))
-    add_live_key('auto-eval', tostring(eval_module.auto_eval_enabled()))
-    local visual_ok, visual = pcall(function()
-      return require('strdl.visual').status()
-    end)
-    add_live_key('visuals', visual_ok and tostring(visual.enable == true) or 'unavailable')
-    local api_ok, api = pcall(require, 'strdl.api')
-    add_live_key('muted', api_ok and tostring(api.muted()) or 'unavailable')
-  else
-    add('  unavailable')
-  end
-  add_live_key('recent evaluations')
+  add_key('recent evaluations')
   local recent = eval_module.history({ limit = MAX_RECENT_EVALS }) or {}
   if #recent == 0 then
     add('    none')
@@ -2272,25 +2305,6 @@ local function render_console(lines, add, section, key_at, console_at)
   for _, entry in ipairs(recent) do
     add('    ' .. tostring(entry.scope or 'buffer') .. ' buf=' .. tostring(entry.bufnr or '?')
       .. ' ' .. (entry.success and 'ok' or 'error'))
-  end
-
-  section('Recent Logs')
-  local ok_logs, entries = pcall(logs.entries, { limit = MAX_LOG_LINES })
-  if ok_logs and type(entries) == 'table' then
-    if #entries == 0 then
-      add('  none')
-    end
-    for _, entry in ipairs(entries) do
-      local level = tostring(entry.level or 'info')
-      add('  ' .. level .. ' ' .. first_line(entry.message, 36))
-      key_at[#lines] = { col = 2, len = #level }
-      console_at[#lines] = {
-        label = level .. ' log',
-        detail = 'Structured level from the bounded local runtime log ring buffer (info, warn, error, debug). :StrdlLogs shows the full entries.',
-      }
-    end
-  else
-    add('  unavailable')
   end
 
   section('Advisory Counters')
@@ -2325,7 +2339,7 @@ local function render_console(lines, add, section, key_at, console_at)
     end
     console_at[#lines] = { label = name, detail = detail }
   end
-  add('  R refreshes this section')
+  add('  :StrdlConsole streams live output')
 end
 
 --- Read a dotted configuration path from the active config.
@@ -2376,8 +2390,8 @@ end
 -- user manual and doc/strdl.txt; nothing here reads a file or fetches docs.
 local SETTING_DETAIL = {
   ['reference.sidebar.enable'] = 'Master switch for the native tabbed sidebar. Enabled by default; set false in setup() to hide it.',
-  ['reference.sidebar.width'] = 'Sidebar width in columns (' .. MIN_WIDTH .. '-100). Narrower values are clamped so tab titles and single-column method names stay readable. Use +/- or drag the left edge; the session-only edit applies immediately.',
-  ['reference.sidebar.default_section'] = 'Section shown when the sidebar opens: patterns, sounds, reference, console, settings or export. Enter opens a float picker of those six sections.',
+  ['reference.sidebar.width'] = 'Sidebar width in columns (' .. MIN_WIDTH .. '-100). Narrower values are clamped so tab titles and single-column method names stay readable. Use +/- (2 columns), [ / ] (12 columns), m / M (min/max), <leader>1..4 (method column snaps) or drag the left edge; the session-only edit applies immediately.',
+  ['reference.sidebar.default_section'] = 'Section shown when the sidebar opens: patterns, sounds, reference, settings or export. Enter opens a float picker of those five sections.',
   ['reference.sidebar.follow_cursor'] = 'When enabled, moving the code cursor updates the Current reference row after a short debounce.',
   ['reference.sidebar.icons'] = 'Use nvim-web-devicons for pattern file icons when available; false keeps the built-in text icons.',
   ['reference.sidebar.relative_numbers'] = 'Show relative line numbers in the sidebar window, on by default. Press N or toggle this row to change it for the session; nothing is written to config.',
@@ -2391,7 +2405,7 @@ local SETTING_DETAIL = {
   ['visual.source_highlight.enable'] = 'Highlight the currently sounding note on Strudel code lines without editing the buffer.',
   ['runtime.eval.auto_eval_mode'] = "refresh_only (default) can only refresh a running set; autostart needs an explicit manual or save-triggered eval with consent. Enter opens a float picker of both modes.",
   ['runtime.eval.debounce_ms'] = 'Debounce for auto-eval refresh requests in milliseconds. Shorter values refresh more often.',
-  ['runtime.history.max_entries'] = 'Bounded number of retained evaluation history entries shown in the console Live set.',
+  ['runtime.history.max_entries'] = 'Bounded number of retained evaluation history entries and runtime logs shown in Settings and :StrdlConsole.',
   ['diagnostics.update_in_insert'] = 'Allow LSP diagnostics to refresh while in Insert mode; false keeps updates to Normal mode.',
   ['lsp.completion.autotrigger'] = 'Allow built-in LSP completion to trigger automatically in Strudel buffers.',
   ['ui.statusline'] = 'Show strdl status tokens in the Neovim statusline. A display choice only.',
@@ -2612,10 +2626,11 @@ wrap_note = function(text, width)
   return #out > 0 and out or { text }
 end
 
---- Render read-only configuration, mirrored REPL rows and safe toggles.
+--- Render read-only configuration, mirrored REPL rows, live status and toggles.
 --
--- In non-zen mode shows the config overview and editable session-only paths.
--- Zen mode hides the overview and actions; `repl_hide_actions` hides actions.
+-- In non-zen mode shows the config overview, editable session-only paths and
+-- deduplicated runtime status. Zen mode hides the overview and actions;
+-- `repl_hide_actions` hides actions.
 -- Every row is either display-only or an existing safe toggle; no config file
 -- is written and no snippet is evaluated.
 ---@param lines string[] Accumulator of rendered lines.
@@ -2624,9 +2639,10 @@ end
 ---@param toggle_at table Row-to-toggle map to populate.
 ---@param setting_at table Row-to-setting map to populate.
 ---@param key_at table Row-to-key metadata map to populate.
+---@param console_at table Row-to-detail metadata map to populate.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
-local function render_settings(lines, add, section, toggle_at, setting_at, key_at)
+local function render_settings(lines, add, section, toggle_at, setting_at, key_at, console_at)
   --- Append a second highlight mark to a settings row.
   --
   -- Used for active choice values and actionable labels so the user can see
@@ -2753,6 +2769,8 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   for _, part in ipairs(wrap_note('  session-only; width, relative numbers and visuals apply immediately; persistent changes belong in setup() or .strdl/config.json', M.content_width())) do
     add(part)
   end
+
+  render_live_status(lines, add, section, key_at, console_at)
 
   if state.repl_hide_actions then
     add_reset_row()
@@ -2919,11 +2937,10 @@ function M.build()
   if state.section == 'patterns' then
     render_patterns(lines, add, section, file_at, node_at, icon_at, marker_at)
   elseif state.section == 'sounds' then
-    render_sounds(lines, add, section, sound_at, sound_meta_at, key_at, resource_at)
-  elseif state.section == 'console' then
-    render_console(lines, add, section, key_at, console_at)
+    render_sounds(lines, add, section, sound_at, sound_meta_at, key_at,
+      resource_at, node_at)
   elseif state.section == 'settings' then
-    render_settings(lines, add, section, toggle_at, setting_at, key_at)
+    render_settings(lines, add, section, toggle_at, setting_at, key_at, console_at)
   elseif state.section == 'export' then
     M._render_export(lines, add, section, toggle_at, key_at, console_at)
   else
@@ -3058,7 +3075,7 @@ end
 -- tab and refreshes. When open, the cursor moves to the tab row, except on the
 -- reference tab where it lands on the first catalogue folder below the pinned
 -- Current section.
----@param name string One of `patterns`, `sounds`, `reference`, `console`, `settings`.
+---@param name string One of `patterns`, `sounds`, `reference`, `settings`, `export`.
 ---@return boolean True when the section was valid and applied.
 function M.set_section(name)
   if not SECTION_SET[name] then
@@ -3829,7 +3846,12 @@ end
 ---@param value any Raw filter text.
 ---@return nil Nothing; the function acts through side effects.
 function M.filter(value)
-  state.filter = normalize_filter(value)
+  if state.section == 'sounds' then
+    local text = type(value) == 'string' and value or ''
+    state.filter = text:gsub('^%s+', ''):gsub('%s+$', '')
+  else
+    state.filter = normalize_filter(value)
+  end
   M.refresh()
   if M.is_open() then
     hover_reference_only()
@@ -4173,14 +4195,6 @@ local function section_at(pos)
   local line, column = mouse_line(pos), mouse_column(pos)
   local span = tab_span_at(line, column, false)
   return span and span.section or nil
-end
-
---- Resolve the current mouse position to a clicked tab section.
---
----@return string|nil Section name, or nil when no tab was clicked.
----@private
-local function clicked_tab()
-  return section_at(mouse_position())
 end
 
 --- Focus the window the sidebar was opened from, or another code window.
@@ -4855,7 +4869,7 @@ end
 --- Build hover content for a sidebar row.
 --
 -- Resolves tab labels, reference entries, resources, pattern files (including
--- up to 12 source lines), sounds, toggles, settings and console rows. Falls
+-- up to 12 source lines), sounds, toggles, settings and live status rows. Falls
 -- back to the current section's description. Reading a pattern file is local
 -- and does not evaluate it.
 ---@param line number|nil Row to describe.
@@ -4922,6 +4936,10 @@ local function hover_lines_for(line)
       description = origin .. '. Hover, K or Enter opens a focusable float with a copyable samples() call; mouse-select or y copies it. The sidebar never fetches it.'
     elseif kind == 'local' then
       description = 'Local sample file (' .. tostring(meta.reference or sound) .. '). Enter inserts a snippet in the code window.'
+    elseif kind == 'voice' then
+      description = 'Offline name-only voice handle (' .. tostring(meta.category)
+        .. ' / ' .. tostring(meta.origin) .. '). Enter inserts s("'
+        .. sound .. '") in the code window; nothing is fetched or evaluated.'
     else
       description = 'Offline synth voice. Hover or K shows its waveform, alias and example in a float; Enter inserts a playable pattern in the code window.'
     end
@@ -4978,13 +4996,13 @@ local function hover_lines_for(line)
   end
   local console = state.console_at[line]
   if console then
-    local detail = { '# ' .. (console.label or 'Console'), '' }
+    local detail = { '# ' .. (console.label or 'Runtime'), '' }
     if console.detail then
       detail[#detail + 1] = console.detail
       detail[#detail + 1] = ''
     end
     detail[#detail + 1] = 'Read-only; R refreshes this section.'
-    return detail, 'Console'
+    return detail, 'Runtime'
   end
   return {
     '# ' .. state.section,
@@ -5349,10 +5367,10 @@ function M.preview()
 end
 
 -- Cursor-driven hover covers reference rows, sound/map rows, every settings
--- row and every console row. K still shows the same row details via M.hover().
+-- row and every live status row. K still shows the same row details via M.hover().
 --- Show cursor-driven hover for the current row.
 --
--- Covers map and synth rows, settings rows, console rows and reference entries,
+-- Covers map and synth rows, settings rows, live status rows and reference entries,
 -- closing any previous sound or reference hover when the row has no match.
 -- Read-only and viewport-neutral: it never re-centers the window, which made
 -- wheel scrolling loop over a few rows.
@@ -6204,12 +6222,43 @@ local function actions()
   vim.keymap.set('n', 'R', function()
     M.refresh()
   end, vim.tbl_extend('force', opts, { desc = 'Refresh Strudel sidebar' }))
+  -- Half the pitch between method column thresholds, so two coarse steps
+  -- always advance exactly one reference method column.
+  local coarse_step = (MIN_METHOD_COL_WIDTH + METHOD_COL_GAP) / 2
+  --- Return the narrowest width that fits `count` reference method columns.
+  --
+  ---@param count number 1-based number of method columns.
+  ---@return number Integer sidebar width in columns.
+  ---@private
+  local function column_snap_width(count)
+    return clamp_width(method_col_display_col(count) + MIN_METHOD_COL_WIDTH)
+  end
   vim.keymap.set('n', '+', function()
     M.resize(state.width + 2)
   end, vim.tbl_extend('force', opts, { desc = 'Widen Strudel sidebar' }))
   vim.keymap.set('n', '-', function()
     M.resize(state.width - 2)
   end, vim.tbl_extend('force', opts, { desc = 'Narrow Strudel sidebar' }))
+  vim.keymap.set('n', ']', function()
+    M.resize(state.width + coarse_step)
+  end, vim.tbl_extend('force', opts, { desc = 'Widen Strudel sidebar by a coarse step' }))
+  vim.keymap.set('n', '[', function()
+    M.resize(state.width - coarse_step)
+  end, vim.tbl_extend('force', opts, { desc = 'Narrow Strudel sidebar by a coarse step' }))
+  vim.keymap.set('n', 'm', function()
+    M.resize(MIN_WIDTH)
+  end, vim.tbl_extend('force', opts, { desc = 'Narrow Strudel sidebar to the minimum' }))
+  vim.keymap.set('n', 'M', function()
+    M.resize(100)
+  end, vim.tbl_extend('force', opts, { desc = 'Widen Strudel sidebar to the maximum' }))
+  for count = 1, MAX_METHOD_COLS do
+    local width = column_snap_width(count)
+    vim.keymap.set('n', '<leader>' .. count, function()
+      M.resize(width)
+    end, vim.tbl_extend('force', opts, {
+      desc = 'Snap Strudel sidebar to ' .. count .. ' reference method column(s)',
+    }))
+  end
   -- Dragging the sidebar's own left edge resizes it, so the mouse works even
   -- when the pointer never reaches the thin separator (right-hand split).
   vim.keymap.set('n', '<LeftDrag>', function()
@@ -6345,17 +6394,6 @@ local function actions()
   vim.keymap.set('n', 'N', function()
     M.toggle_relative_numbers()
   end, vim.tbl_extend('force', opts, { desc = 'Toggle sidebar relative line numbers' }))
-end
-
---- Clamp a sidebar width to the supported range.
---
--- The lower bound keeps the tab titles readable in at most two rows and a
--- single-column reference entry unwrapped; see `config.MIN_SIDEBAR_WIDTH`.
----@param width number Requested width.
----@return number Integer width between the readable minimum and 100 inclusive.
----@private
-local function clamp_width(width)
-  return math.max(MIN_WIDTH, math.min(100, math.floor(width)))
 end
 
 --- Report whether the sidebar content window is open and valid.
@@ -6663,7 +6701,7 @@ end
 -- auto-open and icon options, and when enabled registers `VimLeavePre` cleanup,
 -- `StrdlStatusChanged` refresh/close, `FileType` auto-open, and trusted-pattern
 -- `BufWritePost` refresh autocmds. A stop state closes the sidebar; other states
--- refresh the console panel.
+-- refresh the settings panel and its live status rows.
 ---@param opts table|nil Options: `enable`, `auto_open`, `width`,
 --   `default_section`, `follow_cursor`, `icons`.
 ---@return boolean The resulting enabled state.
@@ -6693,8 +6731,8 @@ function M.setup(opts)
         if STOP_STATES[(args.data or {}).state] then
           M.close()
         else
-          -- Runtime state, consent and evaluation flags all live in the panel;
-          -- keep it current as the engine moves through its states.
+          -- Runtime state, consent and evaluation flags live in the Settings
+          -- live status rows; keep them current as the engine changes state.
           M.refresh()
         end
       end,

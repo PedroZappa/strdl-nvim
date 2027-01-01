@@ -49,7 +49,7 @@ end
 --- The default template decouples motifs, voices and sections.
 test.run('default template is valid and bounded', function()
   local lines = scaffold.lines()
-  test.eq(#lines, 57, 'the default template has fifty-seven lines')
+  test.eq(#lines, 52, 'the default template has fifty-two lines')
   local ok, err = scaffold.validate(lines)
   test.eq(ok, true, 'the template validates')
   test.eq(err, nil, 'no validation error is reported')
@@ -66,10 +66,9 @@ test.run('default template is valid and bounded', function()
   test.ok(joined:find('// @strdl mixer: end', 1, true) ~= nil,
     'template closes the mixer block')
   local effects = require('strdl.effects')
-  test.ok(joined:find('s("bus").n(1)' .. effects.chain('dub', true),
-    1, true) ~= nil, 'studio mixer renders the vetted slider delay bus chain')
-  test.ok(joined:find('s("bus").n(2)' .. effects.chain('space', true),
-    1, true) ~= nil, 'studio mixer renders the vetted slider hall bus chain')
+  test.ok(joined:find('s("bus").n(1)' .. effects.chain('studio', true),
+    1, true) ~= nil,
+    'studio mixer renders one vetted slider delay-and-hall bus chain')
   for _, name in ipairs({ 'intro', 'verse', 'chorus', 'outro' }) do
     test.ok(joined:find('const ' .. name .. 'Notes =', 1, true) ~= nil,
       'template exposes ' .. name .. ' mini-notation separately')
@@ -80,8 +79,8 @@ test.run('default template is valid and bounded', function()
       'template binds ' .. name .. ' from its motif and voice')
     test.ok(joined:find('const ' .. name .. 'Mix = stack(', 1, true) ~= nil,
       'studio mixer declares a ' .. name .. ' mix strip')
-    test.ok(joined:find(name .. '%.bus%(2%)%.busgain%(', 1, false) ~= nil,
-      'studio mixer sends ' .. name .. ' to the hall bus')
+    test.ok(joined:find(name .. '%.bus%(1%)%.busgain%(', 1, false) ~= nil,
+      'studio mixer sends ' .. name .. ' to the shared fx bus')
     test.ok(joined:find('%[' .. ((name == 'intro' or name == 'outro') and 4 or 8)
       .. ', ' .. name .. 'Mix%]', 1, false) ~= nil,
       'arrange routes ' .. name .. ' through its mix strip')
@@ -139,7 +138,7 @@ test.run('validation rejects malformed templates', function()
 
   local bad_mixer = scaffold.lines()
   for index, line in ipairs(bad_mixer) do
-    if line == '  intro.bus(1).busgain(slider(0.2, 0, 1, 0.05)).dry(0),' then
+    if line == '  intro.bus(1).busgain(slider(0.35, 0, 1, 0.05)).dry(0)' then
       bad_mixer[index] = '  intro.bus(1).busgain(os.execute("id")).dry(0),'
       break
     end
@@ -462,8 +461,9 @@ test.run('configure prompts for key/tempo/instruments/layers and inserts once', 
   local bufnr = scratch({ 'note("bd")', '' })
   vim.api.nvim_win_set_cursor(0, { 2, 0 })
   local answers = {
-    'custom', 'd', 'minor', 'syncopated', 'band', 'build',
-    '124', '4', '2 4 8 2', 'square', 'sine', 'sawtooth', 'triangle', 'chords',
+    'custom', '1', 'custom', 'd', 'minor', 'syncopated', 'band', 'build',
+    '124', '4', '4', '', '', '', '', '2 4 8 2', 'square', 'sine', 'sawtooth',
+    'triangle', 'chords',
     'on', 'Insert',
   }
   local prompts = {}
@@ -493,9 +493,10 @@ test.run('configure prompts for key/tempo/instruments/layers and inserts once', 
   test.eq(#previewed, result.inserted_lines, 'preview shows the exact generated lines')
   test.ok(prompts[#prompts]:find('Insert ', 1, true) ~= nil,
     'confirmation prompt is shown after preview')
-  test.eq(#prompts, 16, 'style, density, harmony, hints and options are prompted')
+  test.eq(#prompts, 23,
+    'style, presets, sections, density, harmony, hints and options are prompted')
   test.eq(evals, 0, 'wizard never evaluates')
-  test.eq(result.inserted_lines, 89,
+  test.eq(result.inserted_lines, 84,
     'density, harmony, commented layers and studio mixer lines are inserted')
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local joined = table.concat(lines, '\n')
@@ -535,9 +536,9 @@ test.run('configure cancellation and invalid input never mutate', function()
   test.eq(err.code, 'cancelled', 'cancellation is explicit')
   test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 1, 'buffer is unchanged')
 
-  local answers = { 'custom', 'd', 'minor', 'simple', 'custom', 'flat',
-    '999', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine', 'off', 'off',
-    'off', 'Insert' }
+  local answers = { 'custom', '1', 'custom', 'd', 'minor', 'simple', 'custom', 'flat',
+    '999', '4', '4', '', '', '', '', '4 8 8 4', 'sine', 'sine', 'sine', 'sine',
+    'off', 'off', 'off', 'Insert' }
   local bad_ui = {
     preview = function(_) return function() end end,
     select = function(_, _, callback) callback(table.remove(answers, 1)) end,
@@ -548,9 +549,9 @@ test.run('configure cancellation and invalid input never mutate', function()
   test.eq(err.code, 'invalid_options', 'invalid input is explicit')
   test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 1, 'buffer is unchanged')
 
-  local declined = { 'custom', 'd', 'minor', 'simple', 'custom', 'flat',
-    '120', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine', 'off', 'off',
-    'off', 'Cancel' }
+  local declined = { 'custom', '1', 'custom', 'd', 'minor', 'simple', 'custom', 'flat',
+    '120', '4', '4', '', '', '', '', '4 8 8 4', 'sine', 'sine', 'sine', 'sine',
+    'off', 'off', 'off', 'Cancel' }
   local decline_ui = {
     preview = function(_) return function() end end,
     select = function(_, _, callback) callback(table.remove(declined, 1)) end,
@@ -642,10 +643,11 @@ test.run('configure retune mode prompts only for key and tempo', function()
 end)
 
 --- Bundled styles and density presets reduce prompt count and set patterns.
-test.run('configure bundled style uses a five-prompt flow', function()
+test.run('configure bundled style uses a six-prompt flow', function()
   local bufnr = scratch({ 'note("bd")', '' })
   vim.api.nvim_win_set_cursor(0, { 2, 0 })
-  local answers = { 'house', 'd', 'minor', '124', 'Insert' }
+  local answers = { 'house', '1', 'brass', 'd', 'minor', '124',
+    '4', '', '', '', '', 'Insert' }
   local prompts = {}
   local ui = {
     preview = function(_) return function() end end,
@@ -662,10 +664,15 @@ test.run('configure bundled style uses a five-prompt flow', function()
   local started = scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
   test.eq(started, true, 'bundled flow started')
   test.eq(err, nil, 'bundled flow completed')
-  test.eq(#prompts, 5, 'only style, root, mode, BPM and confirmation are prompted')
-  test.eq(result.inserted_lines, 94,
+  test.eq(#prompts, 12,
+    'bundled style prompts count, preset, key, BPM, section count and names')
+  test.eq(result.inserted_lines, 89,
     'house style emits a full commented ensemble scaffold with studio mixer')
   local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.ok(joined:find('const introVoice = "gm_tenor_sax"', 1, true) ~= nil,
+    'chosen instrument preset overrides the bundled lead voices')
+  test.ok(joined:find('.sound("gm_acoustic_bass")', 1, true) ~= nil,
+    'chosen instrument preset voices the bass layer')
   test.ok(joined:find('const BPM = 124', 1, true) ~= nil, 'house tempo is applied')
   test.ok(joined:find('const drumsNotes = "bd*4, [- cp]*2, [- hh]*4"', 1, true) ~= nil,
     'house drum groove is applied')
@@ -1078,16 +1085,15 @@ test.run('live_section derives the active arrange section from cps and time', fu
     'API live mode with no clock returns nil explicitly')
 end)
 
---- Wizard clears the command line before each prompt and offers Motif style early.
-test.run('configure clears command lines between prompts', function()
+--- Wizard offers Instrument preset and Motif style early in the custom flow.
+test.run('configure keeps early instrument preset and Motif style prompts', function()
   local bufnr = scratch({ 'note("bd")', '' })
   vim.api.nvim_win_set_cursor(0, { 2, 0 })
-  local answers = { 'custom', 'd', 'minor', 'syncopated', 'sketch',
-    'flat', '120', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine',
-    'off', 'off', 'Insert' }
-  local prompts, clears = {}, 0
+  local answers = { 'custom', '1', 'custom', 'd', 'minor', 'syncopated', 'sketch',
+    'flat', '120', '4', '4', '', '', '', '', '4 8 8 4', 'sine', 'sine',
+    'sine', 'sine', 'off', 'off', 'Insert' }
+  local prompts = {}
   local ui = {
-    clear = function() clears = clears + 1 end,
     preview = function(_) return function() end end,
     select = function(_, opts, callback)
       prompts[#prompts + 1] = opts.prompt
@@ -1101,32 +1107,41 @@ test.run('configure clears command lines between prompts', function()
   local result, err
   scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
   test.eq(err, nil, 'wizard completes')
-  test.eq(clears, #prompts, 'every prompt is preceded by a command-line clear')
-  test.eq(prompts[4], 'Motif style', 'motif style appears right after root and mode')
+  test.eq(prompts[3], 'Instrument preset (1/1)',
+    'instrument preset prompt follows starting style and count')
+  test.eq(prompts[6], 'Motif style', 'motif style appears right after root and mode')
   test.ok(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
     :find('const introNotes = "<0 ~ 2 [4 6] ~>"', 1, true) ~= nil,
     'syncopated choice is applied')
   test.eq(result.changed, true, 'scaffold was inserted')
 end)
 
---- Default command-line clearing removes inputlist option history.
-test.run('default wizard clear wipes previous option lists from messages', function()
+--- Default wizard goes straight to the fuzzy float without message commands.
+test.run('default wizard opens the float picker without echoing messages', function()
   local bufnr = scratch({ 'note("bd")', '' })
   vim.api.nvim_win_set_cursor(0, { 2, 0 })
-  vim.cmd('echomsg "1: custom  2: minimal  3: house"')
-  local answers = { 'minimal', 'd', 'minor', '96', 'Insert' }
-  local ui = {
-    preview = function(_) return function() end end,
-    select = function(_, _, callback) callback(table.remove(answers, 1)) end,
-    input = function(_, callback) callback(table.remove(answers, 1)) end,
-  }
-  local result, err
-  scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
-  test.eq(err, nil, 'wizard completes with default clear')
-  test.eq(result.changed, true, 'scaffold inserted')
-  local messages = vim.fn.execute('messages')
-  test.ok(messages:find('1: custom', 1, true) == nil,
-    'the starting style option list is cleared from the message history')
+  local original_cmd = vim.cmd
+  local message_cmds = {}
+  rawset(vim, 'cmd', function(arg)
+    local text = type(arg) == 'string' and arg or tostring(arg)
+    if text:find('messages clear', 1, true) or text:find('echo', 1, true) then
+      message_cmds[#message_cmds + 1] = text
+    end
+    return original_cmd(arg)
+  end)
+  local started = scaffold.configure(bufnr)
+  vim.cmd = original_cmd
+  test.eq(started, true, 'default wizard started')
+  test.eq(#message_cmds, 0, 'no message-clearing or echo commands: '
+    .. vim.inspect(message_cmds))
+  local picker_buf = vim.fn.bufnr('strdl://scaffold/picker')
+  test.ok(picker_buf > 0, 'fuzzy picker float opened')
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'n')) do
+    if vim.trim(mapping.lhs) == '<Esc>' then
+      mapping.callback()
+      break
+    end
+  end
 end)
 
 --- Live preview lines follow the highlighted choice at every prompt.
@@ -1139,6 +1154,13 @@ test.run('preview_for_step renders provisional generated source', function()
   local motif_preview = table.concat(scaffold.preview_for_step('motifs', 'syncopated', {}), '\n')
   test.ok(motif_preview:find('const introNotes = "<0 ~ 2 [4 6] ~>"',
     1, true) ~= nil, 'motif preview shows the chosen mini-notation')
+  local preset_preview = table.concat(
+    scaffold.preview_for_step('instrument_pick_1', 'brass', { density = 'band' }),
+    '\n')
+  test.ok(preset_preview:find('const introVoice = "gm_tenor_sax"', 1, true) ~= nil,
+    'instrument preset preview shows the preset lead voice')
+  test.ok(preset_preview:find('.sound("gm_acoustic_bass")', 1, true) ~= nil,
+    'instrument preset preview shows the preset bass voice')
   local bpm_preview = table.concat(scaffold.preview_for_step('bpm', '132', {}), '\n')
   test.ok(bpm_preview:find('const BPM = 132', 1, true) ~= nil,
     'numeric input preview shows the typed tempo')
@@ -1152,6 +1174,382 @@ test.run('preview_for_step renders provisional generated source', function()
   test.ok(#confirm_preview > 8, 'confirm preview shows the generated scaffold')
   test.eq(#scaffold.preview_for_step('bpm', '999', {}), 1,
     'invalid numeric choice yields a short explicit preview')
+end)
+
+--- Instrument presets cover built-in synths and registered GM soundfonts.
+test.run('configure instrument presets apply to bundled and custom flows', function()
+  local presets = {
+    { name = 'classic', intro = 'sine', verse = 'triangle',
+      chorus = 'sawtooth', outro = 'sine', bass = 'sine',
+      counter = 'triangle', chords = 'sine' },
+    { name = 'warm', intro = 'triangle', verse = 'sine',
+      chorus = 'triangle', outro = 'sine', bass = 'sine',
+      counter = 'sine', chords = 'triangle' },
+    { name = 'bright', intro = 'square', verse = 'sawtooth',
+      chorus = 'square', outro = 'sawtooth', bass = 'triangle',
+      counter = 'square', chords = 'triangle' },
+    { name = 'brass', intro = 'gm_tenor_sax', verse = 'gm_trumpet',
+      chorus = 'gm_tenor_sax', outro = 'gm_tenor_sax', bass = 'gm_acoustic_bass',
+      counter = 'gm_trumpet', chords = 'gm_electric_piano_1' },
+    { name = 'keys', intro = 'gm_electric_piano_1',
+      verse = 'gm_electric_piano_1', chorus = 'gm_trumpet',
+      outro = 'gm_electric_piano_1', bass = 'gm_acoustic_bass',
+      counter = 'gm_tenor_sax', chords = 'gm_electric_piano_1' },
+  }
+  for _, preset in ipairs(presets) do
+    local bufnr = scratch({ 'note("bd")', '' })
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    local answers = { 'house', '1', preset.name, 'd', 'minor', '124',
+      '4', '', '', '', '', 'Insert' }
+    local prompts = {}
+    local ui = {
+      preview = function(_) return function() end end,
+      select = function(_, opts, callback)
+        prompts[#prompts + 1] = opts.prompt
+        callback(table.remove(answers, 1))
+      end,
+      input = function(opts, callback)
+        prompts[#prompts + 1] = opts.prompt
+        callback(table.remove(answers, 1))
+      end,
+    }
+    local result, err
+    scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+    test.eq(err, nil, preset.name .. ' preset configures without error')
+    test.eq(#prompts, 12, preset.name .. ' keeps the bundled twelve-prompt flow')
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    test.eq(scaffold.validate({ unpack(lines, 2, #lines - 1) }), true,
+      preset.name .. ' generates a valid scaffold')
+    local joined = table.concat(lines, '\n')
+    test.ok(joined:find('const introVoice = "' .. preset.intro .. '"', 1, true)
+      ~= nil, preset.name .. ' sets the intro lead voice')
+    test.ok(joined:find('const chorusVoice = "' .. preset.chorus .. '"', 1, true)
+      ~= nil, preset.name .. ' sets the chorus lead voice')
+    test.ok(joined:find('.sound("' .. preset.bass .. '")', 1, true) ~= nil,
+      preset.name .. ' voices the bass layer')
+    test.ok(joined:find('const counterVoice = "' .. preset.counter .. '"',
+      1, true) ~= nil, preset.name .. ' voices the counter layer')
+    test.ok(joined:find('const chordsVoice = "' .. preset.chords .. '"',
+      1, true) ~= nil, preset.name .. ' voices the chords layer')
+  end
+
+  -- A named preset replaces the four per-section prompts; `custom` keeps them.
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local preset_answers = { 'custom', '1', 'keys', 'd', 'minor', 'simple', 'band',
+    'flat', '120', '4', '4', '', '', '', '', '4 8 8 4', 'off', 'off', 'Insert' }
+  local prompt_names = {}
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      prompt_names[#prompt_names + 1] = opts.prompt
+      callback(table.remove(preset_answers, 1))
+    end,
+    input = function(opts, callback)
+      prompt_names[#prompt_names + 1] = opts.prompt
+      callback(table.remove(preset_answers, 1))
+    end,
+  }
+  local result, err
+  scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+  test.eq(err, nil, 'custom mode with a named preset completes')
+  test.eq(#prompt_names, 19, 'named preset skips the four per-section prompts')
+  test.ok(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+    :find('const introVoice = "gm_electric_piano_1"', 1, true) ~= nil,
+    'named preset supplies the custom-mode lead voices')
+
+  local custom_answers = { 'custom', '1', 'custom', 'd', 'minor', 'simple', 'sketch',
+    'flat', '120', '4', '4', '', '', '', '', '4 8 8 4', 'square', 'sine',
+    'sawtooth', 'triangle', 'off', 'off', 'Insert' }
+  local custom_prompts = {}
+  local custom_ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      custom_prompts[#custom_prompts + 1] = opts.prompt
+      callback(table.remove(custom_answers, 1))
+    end,
+    input = function(opts, callback)
+      custom_prompts[#custom_prompts + 1] = opts.prompt
+      callback(table.remove(custom_answers, 1))
+    end,
+  }
+  local custom_bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local custom_result, custom_err
+  scaffold.configure(custom_bufnr, custom_ui,
+    function(r, e) custom_result, custom_err = r, e end)
+  test.eq(custom_err, nil, 'custom instrument preset completes')
+  test.eq(#custom_prompts, 23, 'custom preset asks all four lead voices')
+  test.ok(table.concat(vim.api.nvim_buf_get_lines(custom_bufnr, 0, -1, false), '\n')
+    :find('const introVoice = "square"', 1, true) ~= nil,
+    'manual per-section lead voice is applied')
+end)
+
+--- Multiple preset picks assign to successive sections and allow early Done.
+test.run('configure collects a preset count and repeatable picks', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local answers = { 'house', '3', 'brass', 'classic', 'warm',
+    'd', 'minor', '124', '4', '', '', '', '', 'Insert' }
+  local prompts = {}
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(choices, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      if opts.prompt:find('^Instrument preset', 1, true) then
+        local has_done = vim.tbl_contains(choices, 'Done')
+        test.eq(has_done, #prompts >= 4, 'Done only offered after one preset pick')
+      end
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, err
+  scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+  test.eq(err, nil, 'three-preset flow completes')
+  test.eq(#prompts, 14,
+    'style, count, three picks, root, mode, BPM, sections and confirm')
+  test.eq(prompts[3], 'Instrument preset (1/3)', 'first pick shows slot 1 of 3')
+  test.eq(prompts[5], 'Instrument preset (3/3)', 'third pick shows slot 3 of 3')
+  local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.ok(joined:find('const introVoice = "gm_tenor_sax"', 1, true) ~= nil,
+    'preset 1 supplies the intro voice')
+  test.ok(joined:find('const verseVoice = "triangle"', 1, true) ~= nil,
+    'preset 2 supplies the verse voice')
+  test.ok(joined:find('const chorusVoice = "triangle"', 1, true) ~= nil,
+    'preset 3 supplies the chorus voice')
+  test.ok(joined:find('const outroVoice = "gm_tenor_sax"', 1, true) ~= nil,
+    'preset 1 cycles back to the outro voice')
+  test.ok(joined:find('const chordsVoice = "triangle"', 1, true) ~= nil,
+    'layer voices merge in preset order')
+  test.eq(result.changed, true, 'three-preset scaffold was inserted')
+
+  local preview = table.concat(scaffold.preview_for_step('instrument_pick_2',
+    'warm', { instrument_count = '2', instrument_presets = { 'brass' } }), '\n')
+  test.ok(preview:find('const introVoice = "gm_tenor_sax"', 1, true) ~= nil,
+    'preview keeps the first chosen preset')
+  test.ok(preview:find('const verseVoice = "sine"', 1, true) ~= nil,
+    'preview applies the highlighted second preset')
+
+  local done_bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local done_answers = { 'house', '5', 'brass', 'warm', 'Done',
+    'd', 'minor', '124', '4', '', '', '', '', 'Insert' }
+  local done_prompts = {}
+  local done_ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      done_prompts[#done_prompts + 1] = opts.prompt
+      callback(table.remove(done_answers, 1))
+    end,
+    input = function(opts, callback)
+      done_prompts[#done_prompts + 1] = opts.prompt
+      callback(table.remove(done_answers, 1))
+    end,
+  }
+  local done_result, done_err
+  scaffold.configure(done_bufnr, done_ui,
+    function(r, e) done_result, done_err = r, e end)
+  test.eq(done_err, nil, 'early Done flow completes')
+  test.eq(#done_prompts, 14, 'Done skips the two unused preset slots')
+  test.eq(done_result.changed, true, 'early Done scaffold was inserted')
+end)
+
+--- Bundled styles accept section count and names via positional mapping.
+test.run('configure bundled style collects section count and names', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local answers = { 'house', '2', 'brass', 'warm', 'd', 'minor', '124',
+    '3', 'rise', '', 'drop', 'Insert' }
+  local prompts = {}
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, err
+  scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+  test.eq(err, nil, 'bundled style with named sections completes')
+  test.eq(#prompts, 12, 'two picks and three named sections are prompted')
+  test.eq(prompts[8], 'How many sections?', 'bundled style asks for section count')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('const riseNotes = "<0 ~ 2 [4 6] ~>"', 1, true) ~= nil,
+    'first named section takes the house intro motif slot')
+  test.ok(joined:find('const verseNotes = "<0 2 ~ 4 [2 4]>*2"', 1, true) ~= nil,
+    'blank name keeps the verse preset name and positional motif')
+  test.ok(joined:find('const dropNotes = "<4@2 6 ~ 7 [9 7]>"', 1, true) ~= nil,
+    'third named section takes the house chorus motif slot')
+  test.ok(joined:find('const riseVoice = "gm_tenor_sax"', 1, true) ~= nil,
+    'first preset supplies the first section lead voice')
+  test.ok(joined:find('const verseVoice = "sine"', 1, true) ~= nil,
+    'second preset supplies the second section lead voice')
+  test.ok(joined:find('const drumsNotes = "bd*4, [- cp]*2, [- hh]*4"', 1, true) ~= nil,
+    'house drum groove is preserved')
+  test.eq(scaffold.validate({ unpack(lines, 2, #lines - 1) }), true,
+    'bundled named-section scaffold validates')
+  test.eq(result.changed, true, 'bundled named-section scaffold was inserted')
+end)
+
+--- Named sections map built-in motif/voice/arc slots by position.
+test.run('generate supports custom section counts and names positionally', function()
+  local lines, err = scaffold.generate({
+    sections = { 'rise', 'peak', 'fall', 'reprise', 'rise1' },
+    mixer = 'off',
+  })
+  test.eq(err, nil, 'five named sections generate without error')
+  test.ok(lines ~= nil, 'five-section scaffold is generated')
+  local joined = table.concat(lines or {}, '\n')
+  test.ok(joined:find('const riseNotes = "<0 2 4 6>"', 1, true) ~= nil,
+    'section 1 takes the intro motif slot')
+  test.ok(joined:find('const peakVoice = "triangle"', 1, true) ~= nil,
+    'section 2 takes the verse voice slot')
+  test.ok(joined:find('const fall = n(fallNotes).scale(SCALE).sound(fallVoice).gain(0.6)',
+    1, true) ~= nil, 'section 3 takes the chorus gain slot')
+  test.ok(joined:find('const reprise = n(repriseNotes).scale(SCALE)'
+    .. '.sound(repriseVoice).gain(0.7)', 1, true) ~= nil,
+    'section 4 takes the outro gain slot')
+  test.ok(joined:find('const rise1Notes = "<0 2 4 6>"', 1, true) ~= nil,
+    'section 5 cycles back to the intro motif slot')
+  test.ok(joined:find('  [4, rise],\n', 1, true) ~= nil
+    and joined:find('  [4, rise1]\n', 1, true) ~= nil,
+    'arrange timeline uses the custom section names')
+  test.eq(scaffold.validate(lines or {}), true, 'five-section scaffold validates')
+  test.eq(scaffold.generate({ sections = { 'intro', 'intro' } }) == nil, true,
+    'duplicate section names are refused')
+  test.eq(scaffold.generate({ sections = { 'bass' } }) == nil, true,
+    'reserved layer names are refused')
+  test.eq(scaffold.generate({ sections = {} }) == nil, true,
+    'empty section list is refused')
+end)
+
+--- Wizard asks for a section count and names, keeping defaults on empty input.
+test.run('configure collects section count and names with empty defaults', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local answers = { 'custom', '1', 'warm', 'd', 'minor', 'simple', 'sketch',
+    'flat', '120', '4', '3', 'rise', '', 'coda', '2 4 6',
+    'off', 'off', 'Insert' }
+  local prompts = {}
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, err
+  scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+  test.eq(err, nil, 'three-section wizard completes')
+  test.eq(prompts[11], 'How many sections?', 'section count is prompted')
+  test.ok(prompts[12]:find('Name for section 1', 1, true) ~= nil
+    and prompts[13]:find('blank keeps verse', 1, true) ~= nil
+    and prompts[14]:find('Name for section 3', 1, true) ~= nil,
+    'one name prompt appears per chosen section')
+  test.eq(prompts[15], 'Section cycles (rise verse coda)',
+    'cycle prompt lists the chosen section names')
+  local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.ok(joined:find('const riseNotes = "<0 2 4 6>"', 1, true) ~= nil,
+    'first custom section uses its name and positional motif')
+  test.ok(joined:find('const verseNotes = "<0 2 4 2>*2"', 1, true) ~= nil,
+    'empty name keeps the preset name and positional motif')
+  test.ok(joined:find('const codaNotes = "<4 6 7 9>"', 1, true) ~= nil,
+    'third custom section takes the chorus motif slot')
+  test.ok(joined:find('const introNotes') == nil,
+    'unused default section names are not emitted')
+  local inserted = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(scaffold.validate({ unpack(inserted, 2, #inserted - 1) }), true,
+    'three-section wizard output validates')
+  test.eq(result.changed, true, 'three-section scaffold was inserted')
+end)
+
+--- Invalid bus tunes report the vetted range instead of a generic syntax error.
+test.run('mixer block validation reports out-of-bounds bus parameters', function()
+  local lines = (scaffold.generate({ mixer = 'off' }))
+  local ok, err = scaffold.validate(lines)
+  test.eq(ok, true, 'baseline scaffold without mixer validates')
+  test.eq(err, nil, 'baseline has no error')
+  local tuned = {}
+  for _, line in ipairs(lines) do tuned[#tuned + 1] = line end
+  local mixer = require('strdl.mixer')
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, tuned)
+  local result, mixer_err = mixer.apply(bufnr, 'warm', { variant = 'static' })
+  test.eq(mixer_err, nil, 'warm static applies')
+  test.eq(result.applied, true, 'mixer block was inserted')
+  local broken = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  for index, line in ipairs(broken) do
+    if line:find('^s%("bus"%)%.n%(1%)%.lpf%(') then
+      broken[index] = 's("bus").n(1).lpf(9999).gain(0.85)'
+    end
+  end
+  local valid, validation_err = scaffold.validate(broken)
+  test.eq(valid, false, 'out-of-bounds bus chain is refused')
+  test.ok(type(validation_err) == 'table' and validation_err.message ~= nil,
+    'validation returns a structured error')
+  test.ok(validation_err.message:find('outside 200..4000', 1, true) ~= nil,
+    'error names the vetted parameter range')
+end)
+
+--- Wave 1 genre presets and generated GM voice catalogue (R-154).
+test.run('genre preset catalogue is bounded and tagged mechanically', function()
+  local presets = scaffold.instrument_presets()
+  test.eq(#presets, 23, 'five bundled anchors plus eighteen genre presets')
+  local offline = { classic = true, warm = true, bright = true }
+  local seen = {}
+  for _, preset in ipairs(presets) do
+    test.eq(seen[preset.id], nil, 'preset ids are unique')
+    seen[preset.id] = true
+    test.eq(type(preset.title), 'string', 'preset has a title')
+    test.eq(type(preset.tags), 'table', 'preset has genre tags')
+    if offline[preset.id] then
+      test.eq(preset.network_required, false,
+        'built-in synth preset ' .. preset.id .. ' is offline')
+    else
+      test.eq(preset.network_required, true,
+        'GM voice preset ' .. preset.id .. ' is network_required')
+    end
+    for _, voice in pairs(preset.instruments) do
+      test.eq(type(voice), 'string', 'lead voice is a string')
+    end
+    for _, voice in pairs(preset.layer_voices) do
+      test.eq(type(voice), 'string', 'layer voice is a string')
+    end
+  end
+  test.eq(scaffold.preset_network_required('unknown_preset'), nil,
+    'unknown preset has no network requirement')
+  test.eq(scaffold.options().instrument_presets[#scaffold.options()
+    .instrument_presets], 'custom', 'custom remains the final choice')
+end)
+
+test.run('every genre preset generates valid scaffold source', function()
+  for _, preset in ipairs(scaffold.instrument_presets()) do
+    local lines, gen_err = scaffold.generate({
+      instruments = preset.instruments,
+      layer_voices = preset.layer_voices,
+      layers = {
+        drums = true, bass = true, synth = true, counter = true,
+        chords = true,
+      },
+    })
+    test.eq(gen_err, nil, 'preset ' .. preset.id .. ' generates')
+    local valid, err = scaffold.validate(lines)
+    test.eq(valid, true, 'preset ' .. preset.id .. ' validates')
+    test.eq(err, nil, 'preset ' .. preset.id .. ' has no validation error')
+  end
 end)
 
 test.finish()

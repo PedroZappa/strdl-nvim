@@ -268,7 +268,7 @@ Notes on the file tree:
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
 | `lua/strdl/mcp.lua` | Default-off, read-only JSON-RPC 2.0 client for the external `strudel-mcp` stdio server (ADR-0064): lazy spawn, `initialize` handshake, bounded request ids and timeouts, line framing, `strudel_lookup` / `strudel_inspect` tools and `resources/list` / `resources/read` (including `doc()` for full guide/entity documents), explicit error tables, and `stop()` / `status()`. Injected fake transport in tests. |
 | `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context, read-only entries/categories, and full detail; opt-in and never replaces LSP hover. |
-| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with six tabbed sections (patterns, sounds, reference, console, settings, export), resizable split, immediate left-side hover, and session-only validated settings; pattern folders are foldable with a folder icon, and the Reference catalogue lists every method in foldable, folder-icon-prefixed categories (no entry is omitted); the Reference catalogue fits as many method columns as the sidebar width allows (one up to four), all navigable with `<Left>`/`<Right>`, with long names shortened only when more than one column fits; file and method rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
+| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with five tabbed sections (patterns, sounds, reference, settings, export), resizable split, immediate left-side hover, and session-only validated settings; Settings also carries deduplicated live runtime status, advisory counters and event schemas (ADR-0101); pattern folders are foldable with a folder icon, and the Reference catalogue lists every method in foldable, folder-icon-prefixed categories (no entry is omitted); the Reference catalogue fits as many method columns as the sidebar width allows (one up to four), all navigable with `<Left>`/`<Right>`, with long names shortened only when more than one column fits; file and method rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed offline catalogue from `strudel-atlas` canonical exports plus editor-owned visual-widget, send-surface and runtime facts (ADR-0086); rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers; row-following anchor and per-code-line extmarks keep stored rows and offset-to-line mapping current after line insertions or deletions above or inside the evaluated code. |
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
@@ -276,7 +276,8 @@ Notes on the file tree:
 | `lua/strdl/visual/native_img.lua` | `vim.ui.img` inline PNG placement from local helper-generated paths, with per-widget cleanup and placement refresh. |
 | `lua/strdl/visual/source_highlight.lua` | Standalone editor decoration (ADR-0045) for the currently sounding mini-notation token: filters active helper events, maps exact `source_range` offsets, fills the token background in the hap's colour with readable text, and clears on stop/disconnect. No image backend or Editor Engine dependency. Renders the active arrange section as a range extmark only, without virtual text (ADR-0088). |
 | `lua/strdl/visual/section_float.lua` | Non-focusable, mouse-transparent top-right HUD float showing the live arrange section and cycle progress; anchored a fixed inset from the code buffer's right edge so sidebar open/close moves it with the buffer (ADR-0088). |
-| `lua/strdl/mixer.lua` | Opt-in global mixer presets over upstream numeric Strudel buses (ADR-0094, ADR-0095): vetted chain validation, bounded JSON extension presets, marker-delimited single-undo block generation with dry compensation, declaration-order per-instrument mix stacks wired into `arrange`, active-preset refresh, toggle memory, dry-only strips for unsent tracks, additive `:StrdlMixerBus` effect buses and static/sliders bus variants. |
+| `lua/strdl/console_float.lua` | Non-focusable, mouse-transparent bottom-right float toggled by `:StrdlConsole` (`strdl.console()`); snapshots and streams bounded `StrdlLog` entries formatted through `strdl.logs.format_entry`, anchored a fixed inset from the code buffer's bottom-right edge (ADR-0101). |
+| `lua/strdl/mixer.lua` | Opt-in global mixer presets over upstream numeric Strudel buses (ADR-0094, ADR-0095): vetted chain validation, bounded JSON extension presets, marker-delimited single-undo block generation with dry compensation, declaration-order per-instrument mix stacks wired into `arrange`, active-preset refresh, toggle memory, dry-only strips for unsent tracks, additive `:StrdlMixerBus` effect buses, static/sliders bus variants and per-preset variant toggles carrying tuned parent-method values. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
 | `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
 | `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |
@@ -779,7 +780,8 @@ Additional exported helpers not shown as stubs above: `M.muted()`,
 `M.auto_eval_enabled()`, `M.info_lines(info)`, `M.show_info()`, `M.overview()`,
 `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`,
 `M.on_filetype(bufnr)`, `M.new_buffer()`, `M.mixer()`,
-`M.mixer_toggle()`, `M.mixer_bus()`, `M.bootstrap()`,
+`M.mixer_toggle()`, `M.mixer_toggle_variant()`, `M.mixer_bus()`,
+`M.bootstrap()`,
 `M.export_wav/png/events(opts, cb)`,
 and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the
 `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `focus`,
@@ -852,8 +854,8 @@ canonical surface contract.
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection|mini in bufnr (default current).
 :StrdlNew                           Open a new unnamed listed Strudel buffer with filetype strudel and a window-local :lcd to the Strudel Vault, ready for scaffold and mixer edits before :w.
 :StrdlMetadata                      Insert or update the @strdl metadata header in the current buffer.
-:StrdlMixer [preset|off|toggle] [static|sliders]
-                                    Apply, refresh, toggle, swap or remove a global mixer of shared effect buses (ADR-0094/0095).
+:StrdlMixer [preset|off|toggle] [static|sliders|toggle]
+                                    Apply, refresh, toggle sliders/static or toggle/remove a global mixer of shared effect buses; evaluates the buffer (ADR-0094/0095, ADR-0102).
 :StrdlMixerBus [effect]             Add a vetted effect bus wired to every track at 0.25 with dry compensation; no argument opens the fuzzy effect picker (ADR-0095).
 :StrdlScaffold                      Insert the fixed song-structure scaffold with a studio mixer at the cursor in the current buffer.
 :StrdlEnableAudio                   Grant per-session autoplay consent.
@@ -908,7 +910,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })`; `mini` uses `strdl.eval.mini_range` |
 | `:StrdlNew` | `strdl.new_buffer()` |
 | `:StrdlMetadata` | `strdl.metadata()` |
-| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | `strdl.mixer(name, variant)`; `<leader>sP` calls `strdl.mixer_toggle()` |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders\|toggle]` | `strdl.mixer(name, variant)`, `strdl.mixer_toggle()`, or `strdl.mixer_toggle_variant(name)` for `<preset> toggle`, then `strdl.eval({ scope = 'buffer', bufnr = current })`; `<leader>sP` calls `strdl.mixer_toggle()` |
 | `:StrdlMixerBus [effect]` | `strdl.mixer_bus(effect)` |
 | `:StrdlScaffold` | `strdl.scaffold()` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
@@ -929,6 +931,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlPerf` | `strdl.perf()` |
 | `:StrdlSnippets [filter]` | `strdl.snippets.pick({ filter = filter })` |
 | `:StrdlSamples [filter]` | `strdl.samples('local:', { filter = filter })` |
+| `:StrdlVoices [filter]` | `strdl.voices({ filter = filter })`; offline name-only catalogue, insert/swap/preview_only (ADR-0103) |
 | `:StrdlLogs` / `:StrdlRestartLsp` | `strdl.logs()` / `strdl.restart_lsp()` |
 | `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` | `strdl.toggle_auto_eval()` / `strdl.toggle_save_eval()` / `strdl.history({})` |

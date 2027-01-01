@@ -49,13 +49,12 @@ short-lived branches based on `dev`. `dev` always passes `NO_COLOR=1 make
 verify`; it is never tagged and is never pushed to `main` except at a release.
 `main` is release-only: its HEAD always equals the latest published tag.
 
-**Current-state note (2026-12-31):** `main` carries the unreleased candidate
-17 commits past the local `v1.9.0` tag at `a9b8b96`; `dev` is 21 commits
-behind `main` with no commits unique to `dev`, so it is already contained in
-`main`. By operator decision on 2026-12-31, the `v1.9.0` tag stays
-unpublished and all post-`v1.8.0` work is grouped into one `v1.10.0` minor
-release cut from `main`. `main` returns to matching the latest published tag
-when that release is cut.
+**Current-state note (2026-12-31):** `v1.10.0` is tagged at `a8a44f3` on `main`
+and published; `main` HEAD equals that tag. `dev` contains the release plus
+`b584aec` (`test(wizard): add MX012 variant value memory case`) and
+uncommitted work-in-progress. New features and fixes always land on `dev`;
+`main` stays release-only. Release status and evidence are owned by
+[RELEASE.md](RELEASE.md).
 
 To cut a release:
 
@@ -104,7 +103,7 @@ a later version if its walk or decision is not recorded in time.
 | `v1.7.0` | minor | completion-on-typing, curated diagnostics, offline sample maps, local preview, sidebar auto-open, one-step bootstrap, full-window draw backgrounds and security hardening | R-116–R-125, R-127–R-129, R-133, ADR-0068, ADR-0069 | Published 2026-12-23 at `5ea3d45`: 1063/1063 local gate, opt-in real checks PASS, operator `make full-window-wizard` 18/18; required CI 51343236625 green (macOS cancellations resolved by reruns, advisory skipped) |
 | `v1.8.0` | minor | upstream REPL parity, widget fidelity, slider refinements and security policy | R-126, R-130–R-132, R-134–R-136 Done | All `v1.8.0` roadmap items closed 2026-12-24 via ADR-0071–0077 (plus ADR-0070, 0078–0080); ADR-0081 raises the LSP pin to `1.8.0`; published 2026-12-26 at `0844381`: 1164/1164 local gate, required CI 51935801830, chord-audio 11/11 and extmarks 30/30 operator walks, pre-release audit and silent-error remediation, and LSP `1.8.0` pin (ADR-0081) |
 | `v1.9.0` | minor | muted runtime, live context and pinned-backend refresh | R-139 (operator gate), ADR-0082–0086; R-137/R-138/R-140/R-141/R-144/R-145 closed | Superseded 2026-12-31 by `v1.10.0`; local tag at `a9b8b96` is unpublished |
-| `v1.10.0` | minor | `v1.9.0` grouping plus global mixer, live slider defaults, scaffold studio mixer and effect refinements | R-147, R-148, ADR-0088–0100; `:StrdlNew`, `:StrdlMixer`, `:StrdlMixerBus` | Prepared on `main` at 2026-12-31; 12/12 `make mixer-wizard` operator passes recorded and R-148 implemented; remaining gates: required CI on final candidate commit, tag and release authorization |
+| `v1.10.0` | minor | `v1.9.0` grouping plus global mixer, live slider defaults, scaffold studio mixer and effect refinements | R-147, R-148, ADR-0088–0100; `:StrdlNew`, `:StrdlMixer`, `:StrdlMixerBus` | Published 2026-12-31 at `a8a44f3`; 12/12 `make mixer-wizard` passes and R-148 implemented; required CI run `52966324712` green. See [RELEASE.md](RELEASE.md) for evidence |
 | deferred | — | animation parity | R-91 | Closed by operator decision 2026-12-22 (`_animate` is plugin-only; see `archive/ROADMAP-2026-12-22.md`) |
 
 R-107's contract is owned by
@@ -126,20 +125,15 @@ change, and a version below the published `v1.1.0` would be out of order. On
 2026-12-18, after `v1.2.0` was published, the operator renumbered R-106's patch
 slot from `v1.0.2` to `v1.2.1`. On 2026-12-19, after `v1.3.0` was published,
 the operator folded that slot into `v1.4.0` instead of cutting a standalone
-patch with one unverified item. R-106 remains `Proposed` and still lacks its
-operator capture verdict; the planned version does not authorize release work.
+patch with one unverified item. R-106 was subsequently closed in `v1.4.0`;
+see the planned-releases table above.
 
-The ordering follows the roadmap dependency edges: R-94 depends on R-79;
-R-96 depends on R-79 and R-94; R-97 depends on R-96; R-99 depends on R-79 and
-R-101; R-100 depends on R-99; R-101 depends on R-99 and R-100; R-95 depends on
-R-79 and R-93 evidence. Independent items in the same theme may share a
-release, but no item is tagged before the items it depends on.
-
-R-97, R-100, and R-101 require a new ADR and an explicit operator decision
-before implementation; until then they are blocked, not merely proposed, and
-no release containing them is cut. R-95's decision was recorded in ADR-0057,
-ADR-0058 and ADR-0059 on 2026-12-18, but R-108's proof of concept and
-performance baseline still gate implementation.
+At that time the release ordering followed the roadmap dependency edges:
+R-94 depended on R-79; R-96 on R-79 and R-94; R-97 on R-96; R-99 on R-79 and
+R-101; R-100 on R-99; R-101 on R-99 and R-100; R-95 on R-79 and R-93
+evidence. Independent items in the same theme could share a release, but no
+item was tagged before the items it depended on. Those items are now closed;
+see the table above and [`ROADMAP.md`](ROADMAP.md) for current status.
 
 ### Deviation recorded 2026-12-31
 
@@ -158,10 +152,10 @@ included in the published `v1.1.0` or `v1.1.1` changelog sections. The operator
 decision is to ship it in `v1.2.0` after the walk, together with R-103. It is
 not closed into the `v1.0.0` records and no completed release is rewritten.
 
-R-109, R-110, R-112 and R-113 are unassigned P2 proposals; R-111 and R-114 are
-assigned to `v1.3.0` and R-106 to `v1.4.0`. Assign a planned version by
-operator decision before implementation; none authorizes a dependency install,
-pin change or protocol bump on its own.
+R-109, R-110, R-112 and R-113 shipped in `v1.5.0`; R-111 and R-114 shipped in
+`v1.3.0`; R-106 was closed in `v1.4.0`. Assign a planned version to any new
+`R-NN` by operator decision before implementation; none authorizes a
+dependency install, pin change or protocol bump on its own.
 
 ## Adding or moving a release
 

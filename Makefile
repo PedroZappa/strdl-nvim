@@ -50,7 +50,8 @@ _INFO    = [$(BLU)INFO$(D)]
 	multi-call-wizard chord-audio-parity pianoroll-parity \
 	pitchwheel-parity real-scaffold real-effects real-mixer scaffold-wizard \
 	scaffold-style-wizard samples-wizard effects-wizard mixer-wizard \
-	source-highlight-wizard \
+	mixer-variant-wizard mixer-perf-wizard source-highlight-wizard scaffold-setup-wizard \
+	genre-presets-wizard voices-wizard \
 	punchcard-parity scope-parity spectrum-parity spectrum-waterfall-wizard \
 	spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
@@ -60,10 +61,11 @@ _INFO    = [$(BLU)INFO$(D)]
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
 	real-spectrum-waterfall real-print-bridge real-websocket-bridge \
 	real-composite-perf \
-	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
+	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle real-gm-fonts \
+	real-genre-presets real-genre-audio \
 	wizard real-check \
 	helper-refresh install-runtime install-dev-deps vendor-strudel \
-	reference-refresh bootstrap parser-install docs-tags docs-check types-check clean
+	sound-voices-refresh gm-voices-refresh reference-refresh bootstrap parser-install docs-tags docs-check types-check clean
 
 ##@ Help 󰛵
 
@@ -209,10 +211,15 @@ spectrum-waterfall-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -
 spiral-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scaffold-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scaffold-style-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+scaffold-setup-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 samples-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 effects-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 mixer-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+mixer-variant-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+mixer-perf-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 source-highlight-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+genre-presets-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+voices-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 
 # Backward-compatible aliases for documented real-engine checks. Hidden from
 # `make help`; all commands and STRDL_* opt-in flags live in scripts/menu.mjs.
@@ -244,6 +251,9 @@ real-composite-perf: ; @node scripts/menu.mjs --menu real-checks --select $@ -- 
 real-spiral-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-pitchwheel-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-animate-lifecycle: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-gm-fonts: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-genre-presets: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-genre-audio: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 
 ##@ Runtime & tooling 📦
 
@@ -266,6 +276,16 @@ vendor-strudel: ## Copy installed Strudel ESM builds into public/vendor
 	@echo "$(YEL)Vendoring local Strudel packages...$(D)"
 	@node runtime-helper/vendor-strudel.mjs
 	@echo "$(YEL)* $(_SUCCESS) Strudel assets vendored$(D)"
+
+sound-voices-refresh: ## Opt-in: rebuild the offline name-only voice catalogue from the pinned LSP snapshot
+	@echo "$(YEL)Building offline sound voice dataset...$(D)"
+	@node scripts/build-sound-voices.mjs
+	@echo "$(YEL)* $(_SUCCESS) Sound voice data rebuilt$(D)"
+
+gm-voices-refresh: ## Opt-in: rebuild the offline GM voice catalogue from helper GM_FONTS
+	@echo "$(YEL)Building offline GM voice dataset...$(D)"
+	@node scripts/build-gm-voices.mjs
+	@echo "$(YEL)* $(_SUCCESS) GM voice data rebuilt$(D)"
 
 reference-refresh: vendor-strudel ## Opt-in: rebuild the offline editor reference dataset
 	@echo "$(YEL)Building offline reference data from Atlas canonical exports...$(D)"

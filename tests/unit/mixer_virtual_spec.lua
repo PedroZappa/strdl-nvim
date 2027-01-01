@@ -49,22 +49,20 @@ test.run('mixer send stems carry the bus effect label', function()
   test.eq(err, nil, 'studio applies')
   local after = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local count = mixer_virtual.refresh(bufnr)
-  test.eq(count, 8, 'every studio send stem is labelled')
+  test.eq(count, 4, 'every studio send stem is labelled')
   test.eq(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n'),
     table.concat(after, '\n'), 'virtual text never mutates buffer text')
   local labelled = labels(bufnr)
-  local seen = { dub = 0, space = 0 }
+  local seen = { studio = 0 }
   for row, line in ipairs(after) do
     local bus_id = line:match('^%s*%w+%.bus%((%d+)%)%.busgain%(')
     if bus_id then
-      test.eq(labelled[row - 1], bus_id == '1' and 'dub' or 'space',
-        'send stem names its bus effect')
+      test.eq(labelled[row - 1], 'studio', 'send stem names its bus effect')
       seen[labelled[row - 1]] = seen[labelled[row - 1]] + 1
     end
   end
-  test.eq(seen.dub, 4, 'four stems label dub')
-  test.eq(seen.space, 4, 'four stems label space')
-  test.eq(mixer_virtual.refresh(bufnr), 8, 'refresh is idempotent')
+  test.eq(seen.studio, 4, 'four stems label studio')
+  test.eq(mixer_virtual.refresh(bufnr), 4, 'refresh is idempotent')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
@@ -73,12 +71,11 @@ test.run('mixer effect labels follow swaps, slider variants and removal', functi
   local bufnr = scratch()
   local _, err = mixer.apply(bufnr, 'studio', { variant = 'sliders' })
   test.eq(err, nil, 'studio sliders applies')
-  test.eq(mixer_virtual.refresh(bufnr), 8, 'slider bus chains resolve effect names')
+  test.eq(mixer_virtual.refresh(bufnr), 4, 'slider bus chains resolve effect names')
   local labelled = labels(bufnr)
   local values = {}
   for _, name in pairs(labelled) do values[name] = true end
-  test.eq(values.dub, true, 'slider bus 1 resolves dub')
-  test.eq(values.space, true, 'slider bus 2 resolves space')
+  test.eq(values.studio, true, 'slider bus 1 resolves studio')
 
   local _, swap_err = mixer.apply(bufnr, 'warm')
   test.eq(swap_err, nil, 'warm preset applies')

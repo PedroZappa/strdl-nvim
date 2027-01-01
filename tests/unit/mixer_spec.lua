@@ -36,9 +36,10 @@ test.run('built-in mixer presets validate and resolve', function()
     test.eq(valid, true, name .. ' validates: ' .. tostring(valid_err))
   end
   local _, studio, _ = mixer.preset('studio')
-  test.eq(studio.buses[1].name, 'delay', 'studio declares a delay bus')
-  test.eq(studio.buses[1].chain, 'dub', 'delay bus uses vetted dub chain')
-  test.eq(studio.sends.intro.delay, 0.2, 'intro delay send is bounded')
+  test.eq(#studio.buses, 1, 'studio declares one shared effect bus')
+  test.eq(studio.buses[1].name, 'fx', 'studio names a shared fx bus')
+  test.eq(studio.buses[1].chain, 'studio', 'shared bus uses vetted studio chain')
+  test.eq(studio.sends.intro.fx, 0.35, 'intro send is bounded')
   local _, unknown, unknown_err = mixer.preset('nope', { source = {} })
   test.eq(unknown, nil, 'unknown preset is refused')
   test.ok(unknown_err:find('unknown mixer preset', 1, true) ~= nil,
@@ -123,8 +124,8 @@ test.run('mixer apply, swap and off replace one marker block cleanly', function(
   local status = mixer.status(bufnr)
   test.eq(status.active, true, 'status reports active mixer')
   test.eq(status.preset, 'studio', 'status names the active preset')
-  test.eq(status.buses, 2, 'status counts bus chains')
-  test.ok(status.sends >= 5, 'status counts send stems')
+  test.eq(status.buses, 1, 'status counts the shared bus chain')
+  test.ok(status.sends >= 4, 'status counts send stems')
 
   local again, again_err = mixer.apply(bufnr, 'studio')
   test.eq(again_err, nil, 're-applying is safe')
@@ -289,7 +290,7 @@ test.run('mixer bus variant toggles slider chains safely', function()
     '  intro.gain(slider(0.65, 0, 1, 0.05)),'),
     'dry stem gain carries a bounded slider')
   test.ok(vim.tbl_contains(slider_lines,
-    '  intro.bus(1).busgain(slider(0.2, 0, 1, 0.05)).dry(0),'),
+    '  intro.bus(1).busgain(slider(0.35, 0, 1, 0.05)).dry(0)'),
     'send busgain carries a bounded slider while dry(0) stays fixed')
 
   local refreshed, refresh_err = mixer.apply(bufnr, nil)
@@ -460,6 +461,164 @@ test.run('mixer variant switches carry tuned slider values', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Variant toggle switches a preset's parent methods between `slider(...)` and
+--- fixed literals while keeping the last tuned value on both sides (ADR-0102).
+test.run('mixer toggle_variant keeps tuned values in parent methods', function()
+  local sliders = require('strdl.slider')
+  sliders.setup({ enabled = true, mouse = false })
+  local bufnr = scratch(scaffold.generate({ mixer = 'off' }))
+  local applied, err = mixer.apply(bufnr, 'studio', { variant = 'sliders' })
+  test.eq(err, nil, 'studio sliders applies')
+  test.eq(applied.variant, 'sliders', 'apply reports the rendered variant')
+
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local descriptors = sliders.refresh(bufnr)
+  local dry, bus
+  for _, descriptor in ipairs(descriptors) do
+    local line = lines[descriptor.row + 1] or ''
+    if not dry and line:match('^%s*%w+%.gain%(slider%(') then dry = descriptor end
+    if not bus and line:match('^s%("bus"%)%.n%(') then bus = descriptor end
+  end
+  test.ok(dry ~= nil and bus ~= nil, 'dry and bus chain sliders exist')
+  local stable = sliders.stable_ids(bufnr)
+  local fmt = function(value)
+    local text = string.format('%.6f', value):gsub('0+$', ''):gsub('%.$', '')
+    return text == '-0' and '0' or text
+  end
+  local dry_value = 0.42
+  local bus_value = bus.min + (bus.max - bus.min) * 0.37
+  test.eq(sliders.set_value(bufnr, dry.id, dry_value), true,
+    'dry stem slider tuned')
+  test.eq(sliders.set_value(bufnr, bus.id, bus_value), true,
+    'bus chain slider tuned')
+
+  local static_result, toggle_err = mixer.toggle_variant(bufnr, 'studio')
+  test.eq(toggle_err, nil, 'variant toggle to static succeeds')
+  test.eq(static_result.variant, 'static', 'variant toggle reports static')
+  local static_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local static_text = table.concat(static_lines, '\n')
+  test.eq(static_text:find('slider(', 1, true), nil,
+    'variant toggle removes slider calls')
+  test.ok(vim.tbl_contains(static_lines, '  intro.gain(' .. fmt(dry_value) .. '),'),
+    'tuned dry value becomes the parent method literal')
+  local bus_line
+  for _, line in ipairs(static_lines) do
+    if line:match('^s%("bus"%)%.n%(') then bus_line = line; break end
+  end
+  test.ok(bus_line ~= nil and bus_line:find('(' .. fmt(bus_value) .. ')', 1, true)
+    ~= nil, 'tuned bus value becomes the parent method literal')
+  test.eq(scaffold.validate(static_lines), true, 'static block validates')
+
+  local slider_result, back_err = mixer.toggle_variant(bufnr, 'studio')
+  test.eq(back_err, nil, 'variant toggle back to sliders succeeds')
+  test.eq(slider_result.variant, 'sliders', 'variant toggle reports sliders')
+  local restored = sliders.refresh(bufnr)
+  local restored_stable = sliders.stable_ids(bufnr)
+  local live = sliders.live_values(bufnr)
+  for _, descriptor in ipairs(restored) do
+    local key = restored_stable[descriptor.id]
+    if key == stable[dry.id] then
+      test.ok(math.abs(live[descriptor.id] - dry_value) < 1e-6,
+        'tuned dry value returns on the slider')
+    elseif key == stable[bus.id] then
+      test.ok(math.abs(live[descriptor.id] - bus_value) < 1e-6,
+        'tuned bus value returns on the slider')
+    end
+  end
+  test.eq(scaffold.validate(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)),
+    true, 'slider block validates after variant round trip')
+
+  local _, static_again = mixer.toggle_variant(bufnr, 'studio')
+  test.eq(static_again, nil, 'variant toggle to static again succeeds')
+  local edited = {}
+  for _, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    edited[#edited + 1] = line:gsub('^  intro%.gain%(0%.42%)',
+      '  intro.gain(0.33)', 1)
+  end
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, edited)
+  local handoff, edit_err = mixer.toggle_variant(bufnr, 'studio')
+  test.eq(edit_err, nil, 'variant toggle after static edit succeeds')
+  test.eq(handoff.variant, 'sliders', 'handoff renders sliders')
+  local edited_live = sliders.live_values(bufnr)
+  for _, descriptor in ipairs(sliders.refresh(bufnr)) do
+    if descriptor.effect == 'gain'
+      and vim.api.nvim_buf_get_lines(bufnr, descriptor.row, descriptor.row + 1,
+        false)[1]:match('^%s*intro%.gain%(') then
+      test.ok(math.abs(edited_live[descriptor.id] - 0.33) < 1e-9,
+        'last parent-method value becomes the slider value')
+      break
+    end
+  end
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Per-preset memory and persistent stable slider ids keep tuned values across
+--- preset swaps and line insertions above the mixer block (R-148, 1b/1c).
+test.run('mixer remembers tuned values per preset via stable slider ids', function()
+  local sliders = require('strdl.slider')
+  sliders.setup({ enabled = true, mouse = false })
+  local bufnr = scratch(scaffold.generate({ mixer = 'off' }))
+  local _, warm_err = mixer.apply(bufnr, 'warm', { variant = 'sliders' })
+  test.eq(warm_err, nil, 'warm sliders applies')
+  local warm_found = sliders.refresh(bufnr)
+  local warm_ids = sliders.stable_ids(bufnr)
+  local warm_dry = warm_found[1]
+  local warm_lpf = nil
+  for _, descriptor in ipairs(warm_found) do
+    if descriptor.effect == 'lpf' then warm_lpf = descriptor break end
+  end
+  test.eq(sliders.set_value(bufnr, warm_dry.id, 0.45), true, 'warm dry tuned')
+  test.eq(sliders.set_value(bufnr, warm_lpf.id, 1600), true, 'warm bus tuned')
+
+  local _, studio_err = mixer.apply(bufnr, 'studio', { variant = 'sliders' })
+  test.eq(studio_err, nil, 'studio sliders applies')
+  local studio_found = sliders.refresh(bufnr)
+  local studio_lpf = nil
+  for _, descriptor in ipairs(studio_found) do
+    if descriptor.effect == 'delay' then studio_lpf = descriptor break end
+  end
+  test.eq(sliders.set_value(bufnr, studio_lpf.id, 0.8), true, 'studio bus tuned')
+
+  local _, back_err = mixer.apply(bufnr, 'warm', { variant = 'sliders' })
+  test.eq(back_err, nil, 'warm reapplies after studio')
+  local back_found = sliders.refresh(bufnr)
+  local back_ids = sliders.stable_ids(bufnr)
+  local back_lpf = nil
+  for _, descriptor in ipairs(back_found) do
+    if descriptor.effect == 'lpf' then back_lpf = descriptor break end
+  end
+  test.eq(back_ids[back_found[1].id], warm_ids[warm_dry.id],
+    'warm dry slider keeps its persistent id across a preset swap')
+  test.eq(back_ids[back_lpf.id], warm_ids[warm_lpf.id],
+    'warm bus slider keeps its persistent id across a preset swap')
+  local back_live = sliders.live_values(bufnr)
+  test.ok(math.abs(back_live[back_found[1].id] - 0.45) < 1e-9,
+    'warm tuned dry value survives a preset swap')
+  test.ok(math.abs(back_live[back_lpf.id] - 1600) < 1e-9,
+    'warm tuned bus value survives a preset swap')
+  local memory = vim.b[bufnr].strdl_mixer_memory
+  test.eq(memory.active, 'warm', 'active preset is warm')
+  test.ok(memory.presets.studio ~= nil and memory.presets.warm ~= nil,
+    'memory keeps both preset entries')
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, { '-- inserted above' })
+  local _, refresh_err = mixer.apply(bufnr, nil)
+  test.eq(refresh_err, nil, 'no-argument refresh succeeds after offset shift')
+  local shifted_found = sliders.refresh(bufnr)
+  local shifted_lpf = nil
+  for _, descriptor in ipairs(shifted_found) do
+    if descriptor.effect == 'lpf' then shifted_lpf = descriptor break end
+  end
+  test.eq(sliders.stable_ids(bufnr)[shifted_lpf.id], warm_ids[warm_lpf.id],
+    'persistent id survives line insertions above the mixer')
+  local shifted_live = sliders.live_values(bufnr)
+  test.ok(math.abs(shifted_live[shifted_found[1].id] - 0.45) < 1e-9,
+    'tuned dry value survives line insertions above the mixer')
+  test.ok(math.abs(shifted_live[shifted_lpf.id] - 1600) < 1e-9,
+    'tuned bus value survives line insertions above the mixer')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 --- Arrange entries route through the generated mix stacks so top-level stems
 --- do not play every instrument at once, and one undo restores the buffer.
 test.run('mixer arrange rewrite is sequenced and single-step undoable', function()
@@ -473,10 +632,10 @@ test.run('mixer arrange rewrite is sequenced and single-step undoable', function
     'intro section routes through introMix')
   test.ok(vim.tbl_contains(applied, '  [8, chorusMix],'),
     'chorus section routes through chorusMix')
-  test.ok(vim.tbl_contains(applied, '  outro.bus(1).busgain(0.15).dry(0),'),
-    'outro sends to the dub bus')
+  test.ok(vim.tbl_contains(applied, '  outro.bus(1).busgain(0.35).dry(0)'),
+    'outro sends to the shared fx bus')
   test.ok(vim.tbl_contains(applied, '  outro.gain(0.65),'),
-    'outro dry stem compensates both sends')
+    'outro dry stem compensates the send')
   test.eq(table.concat(applied, '\n'):find('^intro%.gain%('), nil,
     'no top-level instrument stem plays outside arrange')
 
@@ -517,26 +676,26 @@ test.run('mixer bus extends studio with vetted chain and universal sends', funct
   local added, add_err = mixer.add_bus(bufnr, 'warm')
   test.eq(add_err, nil, 'vetted effect bus is added')
   test.eq(added.name, 'studio', 'base preset stays studio')
-  test.eq(added.buses, 3, 'bus count grows to three')
-  test.eq(added.bus_id, 3, 'new bus occupies id 3')
+  test.eq(added.buses, 2, 'bus count grows to two')
+  test.eq(added.bus_id, 2, 'new bus occupies id 2')
   test.eq(added.effect, 'warm', 'result names the added effect')
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   test.eq(scaffold.validate(lines), true, 'extended mixer validates')
-  test.ok(vim.tbl_contains(lines, 's("bus").n(3).lpf(1200).gain(0.85)'),
-    'bus 3 carries the vetted warm chain')
+  test.ok(vim.tbl_contains(lines, 's("bus").n(2).orbit(2).lpf(1200).gain(0.85)'),
+    'bus 2 carries the vetted warm chain on its own orbit')
   for _, instrument in ipairs({ 'intro', 'verse', 'chorus', 'outro' }) do
     test.ok(vim.tbl_contains(lines,
-      '  ' .. instrument .. '.bus(3).busgain(0.25).dry(0)'),
+      '  ' .. instrument .. '.bus(2).busgain(0.25).dry(0)'),
       instrument .. ' sends 0.25 to the added bus')
   end
   test.ok(vim.tbl_contains(lines, '  intro.gain(0.4),'),
-    'intro dry stem compensates all three sends')
+    'intro dry stem compensates both sends')
 
   local _, off_err = mixer.toggle(bufnr)
   test.eq(off_err, nil, 'toggle removes extended mixer')
   local restored, restore_err = mixer.toggle(bufnr)
   test.eq(restore_err, nil, 'toggle restores extended mixer')
-  test.eq(restored.buses, 3, 'added bus survives toggle')
+  test.eq(restored.buses, 2, 'added bus survives toggle')
   test.eq(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n'),
     table.concat(lines, '\n'), 'toggle restores the exact extended buffer')
 
@@ -544,7 +703,7 @@ test.run('mixer bus extends studio with vetted chain and universal sends', funct
   test.ok(bad_err ~= nil and bad_err:find('unknown mixer effect', 1, true) ~= nil,
     'unvetted effect is refused')
   local _, cap_err = mixer.add_bus(bufnr, 'acid')
-  test.eq(cap_err, nil, 'a fourth bus is allowed')
+  test.eq(cap_err, nil, 'a third bus is allowed')
   test.eq(mixer.MAX_BUSES, 16, 'editor-side bus cap is sixteen')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
@@ -558,9 +717,9 @@ test.run('mixer allows sixteen buses and rejects a seventeenth', function()
   local vetted = { 'dub', 'space', 'warm', 'acid', 'lofi', 'panned', 'pluck',
     'pulse', 'tape' }
   local last
-  for index = 1, mixer.MAX_BUSES - 2 do
+  for index = 1, mixer.MAX_BUSES - 1 do
     last, err = mixer.add_bus(bufnr, vetted[(index - 1) % #vetted + 1])
-    test.eq(err, nil, 'bus ' .. tostring(index + 2) .. ' is added')
+    test.eq(err, nil, 'bus ' .. tostring(index + 1) .. ' is added')
   end
   test.eq(last.buses, 16, 'sixteenth bus is reached')
   test.eq(last.bus_id, 16, 'sixteenth bus occupies id 16')
@@ -568,8 +727,8 @@ test.run('mixer allows sixteen buses and rejects a seventeenth', function()
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local effects = require('strdl.effects')
   test.ok(vim.tbl_contains(lines,
-    's("bus").n(16)' .. effects.chain('lofi')),
-    'bus 16 carries a vetted effect chain')
+    's("bus").n(16).orbit(16)' .. effects.chain('panned')),
+    'bus 16 carries a vetted effect chain on its own orbit')
   test.eq(scaffold.validate(lines), true, 'sixteen-bus block validates')
   local _, over_err = mixer.add_bus(bufnr, 'warm')
   test.ok(over_err ~= nil and over_err:find('bus cap', 1, true) ~= nil,
@@ -604,9 +763,10 @@ test.run('mixer bus inherits sliders variant and creates default mixer', functio
   test.eq(apply_err, nil, 'studio sliders applies')
   local added, err = mixer.add_bus(bufnr, 'acid')
   test.eq(err, nil, 'vetted bus is added to sliders mixer')
-  test.eq(added.buses, 3, 'studio buses plus added bus')
+  test.eq(added.buses, 2, 'studio bus plus added bus')
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  test.ok(table.concat(lines, '\n'):find('s("bus").n(3).lpf(slider(', 1, true) ~= nil,
+  test.ok(table.concat(lines, '\n'):find('s("bus").n(2).orbit(2).lpf(slider(',
+    1, true) ~= nil,
     'added bus inherits sliders variant from the active block')
   test.ok(table.concat(lines, '\n'):find('busgain(slider(0.25, 0, 1, 0.05))',
     1, true) ~= nil,
@@ -617,7 +777,7 @@ test.run('mixer bus inherits sliders variant and creates default mixer', functio
   local created, create_err = mixer.add_bus(fresh, 'warm')
   test.eq(create_err, nil, 'adding a bus with no active mixer creates studio first')
   test.eq(created.name, 'studio', 'default preset is studio')
-  test.eq(created.buses, 3, 'default studio plus added bus')
+  test.eq(created.buses, 2, 'default studio plus added bus')
   test.eq(scaffold.validate(vim.api.nvim_buf_get_lines(fresh, 0, -1, false)),
     true, 'created mixer validates')
   vim.api.nvim_buf_delete(fresh, { force = true })
@@ -688,15 +848,15 @@ test.run('scaffold studio mixer uses the shared generator and removes cleanly', 
   test.eq(table.concat(generated.lines, '\n'),
     table.concat(vim.list_slice(template, first, last), '\n'),
     'scaffold embeds the exact shared studio mixer block')
-  test.eq(generated.buses, 2, 'studio mixer declares two effect buses')
-  test.eq(generated.sends, 8, 'four section tracks send to both buses')
+  test.eq(generated.buses, 1, 'studio mixer declares one shared effect bus')
+  test.eq(generated.sends, 4, 'four section tracks send to the shared bus')
 
   local bufnr = scratch(template)
   local status = mixer.status(bufnr)
   test.eq(status.active, true, 'scaffold exposes an active studio mixer')
   test.eq(status.preset, 'studio', 'active preset is studio')
-  test.eq(status.buses, 2, 'two bus chains are active')
-  test.eq(status.sends, 8, 'eight send stems are active')
+  test.eq(status.buses, 1, 'one shared bus chain is active')
+  test.eq(status.sends, 4, 'four send stems are active')
   local sections = scaffold.arrange_sections(bufnr)
   test.eq(sections[1].name, 'intro', 'arrange keeps canonical section names')
   test.eq(sections[4].name, 'outro', 'last arrange name is canonical')
@@ -738,10 +898,10 @@ test.run('default mixer and effect presets render sliders', function()
   test.ok(vim.tbl_contains(lines, '  intro.gain(slider(0.65, 0, 1, 0.05)),'),
     'default dry stem carries a slider')
   test.ok(vim.tbl_contains(lines,
-    '  intro.bus(1).busgain(slider(0.2, 0, 1, 0.05)).dry(0),'),
+    '  intro.bus(1).busgain(slider(0.35, 0, 1, 0.05)).dry(0)'),
     'default send stem carries a slider')
   test.ok(vim.tbl_contains(lines,
-    's("bus").n(1)' .. effects.chain('dub', true)),
+    's("bus").n(1)' .. effects.chain('studio', true)),
     'default bus chain carries a slider chain')
   test.eq(scaffold.validate(lines), true, 'default sliders mixer validates')
 

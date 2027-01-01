@@ -100,6 +100,7 @@ M.sections = {
       { ':StrdlToggleSaveEval', 'toggle eval after save' },
       { ':StrdlHistory', 'show bounded evaluation history' },
       { ':StrdlLogs', 'open runtime logs and errors' },
+      { ':StrdlConsole', 'toggle the bottom-right live console float' },
       { ':StrdlPerf', 'show evaluation and frame budgets' },
     },
   },
@@ -108,6 +109,7 @@ M.sections = {
     rows = {
       { ':StrdlSnippets [filter] / <leader>sn', 'browse snippets' },
       { ':StrdlSamples [filter]', 'browse local + network samples' },
+      { ':StrdlVoices [filter]', 'browse offline voice handles' },
       { ':StrdlReference [filter]', 'search offline reference' },
       { ':StrdlNew', 'new unnamed Strudel buffer to edit before saving' },
       { ':StrdlMetadata / <leader>sM', 'add/update @strdl header' },

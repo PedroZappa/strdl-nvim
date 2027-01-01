@@ -76,10 +76,10 @@ export default [
         'S008-close': ['WinClosed'],
         'S009-stop-leave': ['stopped', 'VimLeavePre'],
         'S010-disabled': ['warning', 'unchanged'],
-        'S011-tabs': ['six section tabs', 'export', 'two rows', '5j', '<S-Tab>', '<Left>/<Right>', '<CR>', 'number gutter', 'layout rows are blank', 'fifth stop is 5'],
+        'S011-tabs': ['five section tabs', 'export', 'one row', '5j', '<S-Tab>', '<Left>/<Right>', '<CR>', 'number gutter', 'layout rows are blank', 'fifth stop is 5'],
         'S012-patterns': ['without evaluating', 'vertical split', 'press s'],
         'S013-sounds': ['synth', 'display-only', 'custom sample map', 'y', 'strdl://sidebar/sound', 'cancel with <Esc> or <C-c>'],
-        'S014-console': ['Live set', 'advisory counters', 'event schemas', 'R'],
+        'S014-console': [':StrdlConsole', 'bottom-right', 'Runtime Status', 'Advisory Counters', 'Event Schemas', 'without duplicating config rows', 'R'],
         'S015-settings': ['Audio', 'Editor', 'Behaviour', 'read-only', 'sidebar relative_numbers', 'press N', 'auto-eval toggle', 'grant audio consent', 'cancel with <Esc> or <C-c>', 'More Settings', 'Zen Mode', 'Reset Settings'],
         'S016-hover': ['left of the sidebar', 'return types', 'key labels', 'wrap', 'resource row'],
         'S017-resize': ['<C-w>>', '+', 'mouse drag', '36 columns'],
@@ -98,7 +98,7 @@ export default [
         'S030-file-preview': ['p or P', 'follows the cursor', 'never opened or evaluated'],
         'S031-export': [
           'Export is the active', 'runtime.io.export', 'disabled', 'bounded local data',
-          'no export happens on open or selection', 'no-runtime notice', 'six-tab cycle',
+          'no export happens on open or selection', 'no-runtime notice', 'five-tab cycle',
         ],
       };
       for (const [id, needles] of Object.entries(expected)) {

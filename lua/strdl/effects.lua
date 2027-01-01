@@ -50,9 +50,17 @@ local LIBRARY = {
   space = {
     title = 'large hall with slap delay',
     chain = '.room(0.8).roomsize(4).delay(0.25)',
+    -- roomsize stays fixed: each change regenerates the stereo reverb IR.
     slider_chain = '.room(slider(0.8, 0, 1, 0.05))'
-      .. '.roomsize(slider(4, 1, 10, 0.5))'
+      .. '.roomsize(4)'
       .. '.delay(slider(0.25, 0, 0.75, 0.05))',
+  },
+  studio = {
+    title = 'shared dub delay and large hall',
+    chain = '.delay(0.5).delayfeedback(0.4).room(0.5).roomsize(4)',
+    slider_chain = '.delay(slider(0.5, 0.1, 1, 0.05))'
+      .. '.delayfeedback(slider(0.4, 0, 0.8, 0.05))'
+      .. '.room(slider(0.5, 0, 1, 0.05)).roomsize(4)',
   },
   tape = {
     title = 'tape rolloff, soft saturation and room',
@@ -107,6 +115,7 @@ local SLIDER_LINKS = {
   pluck = 'DiagnosticOk',
   pulse = M.PURPLE_LINK,
   space = 'Special',
+  studio = 'DiagnosticHint',
   tape = M.PURPLE_LINK,
   warm = 'DiagnosticWarn',
 }
@@ -242,6 +251,61 @@ function M.valid_suffix(suffix)
     if tuned_match(suffix, LIBRARY[name]) then return true end
   end
   return false
+end
+
+--- Explain why a suffix is not a bounded tune of any vetted chain.
+---@param suffix string|nil Candidate chain suffix.
+---@return string|nil Human-readable rejection reason, or nil when accepted.
+function M.reject_reason(suffix)
+  if M.valid_suffix(suffix) then return nil end
+  if type(suffix) ~= 'string' or suffix == '' then
+    return 'empty effect suffix'
+  end
+  local first_method = suffix:match('^%.([%w_]+)%s*%(')
+  local target = M.calls(suffix)
+  local count_reason = nil
+  for _, name in ipairs(M.names()) do
+    local entry = LIBRARY[name]
+    local static = M.calls(entry.chain)
+    if static[1] and static[1].method == first_method then
+      local sliders = M.calls(entry.slider_chain or '')
+      if #target ~= #static then
+        count_reason = count_reason or ('effect chain ' .. name .. ' needs '
+          .. #static .. ' calls, got ' .. #target)
+      else
+        for index, call in ipairs(target) do
+          if call.method ~= static[index].method then
+            return 'effect chain ' .. name .. ' expects .'
+              .. static[index].method .. ', got .' .. call.method
+          end
+          local expected = sliders[index] and sliders[index].slider
+          if expected then
+            local number = call.slider and call.slider.value
+              or tonumber((call.args:gsub('%s+', '')))
+            if not number or number ~= number then
+              return 'effect chain ' .. name .. ' .' .. call.method
+                .. ' needs a numeric parameter'
+            end
+            if number < expected.min - 1e-9 or number > expected.max + 1e-9 then
+              return 'effect chain ' .. name .. ' .' .. call.method
+                .. ' is outside ' .. expected.min .. '..' .. expected.max
+            end
+            if call.slider and (call.slider.min ~= expected.min
+              or call.slider.max ~= expected.max
+              or call.slider.step ~= expected.step) then
+              return 'effect chain ' .. name .. ' .' .. call.method
+                .. ' has altered slider bounds or step'
+            end
+          elseif call.args ~= static[index].args then
+            return 'effect chain ' .. name .. ' .' .. call.method
+              .. ' has a modified fixed argument'
+          end
+        end
+      end
+    end
+  end
+  if count_reason then return count_reason end
+  return 'unvetted effect chain'
 end
 
 --- Identify a registered effect suffix at the end of an expression.

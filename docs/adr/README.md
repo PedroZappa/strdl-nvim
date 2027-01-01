@@ -102,3 +102,7 @@
 | [0098](0098-mixer-bus-cap-16.md) | Raise the global mixer bus cap to sixteen (amends 0095 cap) | Accepted (2026-12-30) |
 | [0099](0099-default-slider-presets.md) | Default mixer and effect presets to sliders | Accepted (2026-12-30) |
 | [0100](0100-slider-cap-128.md) | Raise the live slider cap from 32 to 128 | Accepted (2026-12-31) |
+| [0101](0101-console-float-and-settings-status.md) | Anchored live console float and deduplicated Settings status | Accepted (2026-12-31) |
+| [0102](0102-mixer-variant-toggle-and-eval.md) | Mixer preset variant toggle and command evaluation | Accepted (2026-12-31) |
+| [0103](0103-offline-sample-voice-catalogue.md) | Offline sample voice catalogue, provenance and handle edits | Accepted (2026-12-31) |
+| [0104](0104-genre-preset-instruments.md) | Wave 1 genre preset instruments and GM voice allow-list | Accepted (2027-01-01) |

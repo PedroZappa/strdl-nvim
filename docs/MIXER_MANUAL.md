@@ -6,22 +6,36 @@ Neovim or play audio. Deterministic catalog checks live in
 [`tests/helper/mixer-wizard.test.mjs`](../tests/helper/mixer-wizard.test.mjs),
 and `make real-mixer` verifies bus shapes and generated presets in the pinned
 headless engine. Human verdicts are recorded locally by the person running the
-walk.
+walk. The opt-in `make mixer-variant-wizard` walk covers
+`:StrdlMixer <preset> toggle`, value carry, edge cases and stress; see
+[`docs/MIXER_VARIANT_MANUAL.md`](MIXER_VARIANT_MANUAL.md).
 
 ## 1. Purpose
 
-`:StrdlMixer [preset|off|toggle] [static|sliders]` applies an opt-in global
-mixer preset declaring named effect buses and independent per-instrument send
-levels, using the pinned Strudel `bus`, `busgain`, `dry` and `s("bus")`
-controls (ADR-0094, ADR-0095). `toggle` and `off` remember the active preset,
-variant and live bus slider values; no preset name refreshes an active block
-or restores that memory. Tuned stem and bus slider values also carry when
+`:StrdlMixer [preset|off|toggle] [static|sliders|toggle]` applies an opt-in
+global mixer preset declaring named effect buses and independent
+per-instrument send levels, using the pinned Strudel `bus`, `busgain`, `dry`
+and `s("bus")` controls (ADR-0094, ADR-0095). `<preset> toggle` switches the
+preset's sliders/static variant while keeping the last tuned value in the
+parent method; bare `toggle` and `off` remember the active preset, variant
+and live bus slider values; no preset name refreshes an active block or
+restores that memory. Tuned stem and bus slider values also carry when
 switching directly between `static` and `sliders` in the current buffer
-(R-148); static chain gains stay within the vetted slider bounds. Arrange
+(R-148, ADR-0102); static chain gains stay within the vetted slider bounds.
+Every successful `:StrdlMixer` edit rewrites the buffer and evaluates it.
+Generated
+literals use six decimal places, so off-step values can drift by at most
+1e-6 across a variant round trip. Stable slider-id extmarks keep each
+parameter's identity across variant and preset switches. Arrange
 entries route through generated mix stacks, and each send stem and bus chain
-carries an effect-name virtual-text label. This walk covers generated bus
-code, dry compensation, preset swap, off/undo, bounded project JSON presets,
-default sliders with explicit `static` opt-out and shared bus playback.
+carries an effect-name virtual-text label. The default `studio` preset uses
+one shared `fx` bus with a combined `studio` delay-and-hall chain and fixed
+`roomsize(4)`, so each section evaluates twice (dry + send) rather than once
+per extra bus; added or JSON-declared buses receive their own `.orbit(id)` so
+their delay and reverb controls stay independent (ADR-0094 amendment).
+This walk covers generated bus code, dry compensation, preset swap,
+off/undo, bounded project JSON presets, default sliders with explicit
+`static` opt-out and shared bus playback.
 
 ## 2. Tiers
 
@@ -65,10 +79,12 @@ the first print.
 
 In the controlled session:
 
-- `:StrdlMixer [preset|off|toggle] [static|sliders]` or `<leader>sP` applies,
-  refreshes, toggles, swaps or removes one marker-delimited mixer block;
+- `:StrdlMixer [preset|off|toggle] [static|sliders|toggle]` or `<leader>sP`
+  applies, refreshes, toggles, swaps or removes one marker-delimited mixer
+  block; `<preset> toggle` toggles the sliders/static variant, preserving the
+  last tuned value in the parent method;
 - `<Tab>` completion lists built-in presets (`dry`, `studio`, `warm`), `off`
-  and `toggle`, then `static` or `sliders` for the bus-chain variant
+  and `toggle`, then `static`, `sliders` or `toggle` for the second argument
   (`sliders` is the default, ADR-0099);
 - `:StrdlMixerBus [effect]` adds a vetted effect bus wired to every track at
   0.25 with dry compensation; no argument opens the fuzzy effect picker;

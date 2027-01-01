@@ -15,8 +15,10 @@
 local M = {}
 
 local NS = vim.api.nvim_create_namespace('strdl_slider')
+local NS_IDS = vim.api.nvim_create_namespace('strdl_slider_ids')
 local AUGROUP = 'strdl_slider'
 local SLIDER_ID_PREFIX = 'slider_buf_'
+local STABLE_ID_PREFIX = 'strdl_slider_'
 local BAR_WIDTH = 10
 --- Display-column budget for EOL slider bars; wider lines use virtual rows.
 local VIRT_LINE_THRESHOLD = 80
@@ -32,6 +34,7 @@ local state = {
   augroup = nil,
   buffers = {}, -- bufnr -> { [id] = { slider, extmark } }
   labels = {}, -- bufnr -> { [row] = effect name }
+  ids = {}, -- bufnr -> { next, by_key, by_mark } persistent slug identities
   drag = nil, -- { bufnr, id } while an opt-in mouse drag is active
 }
 
@@ -483,6 +486,13 @@ function M.refresh(bufnr)
   state.labels[bufnr] = {}
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local sliders = find_slider_calls(lines)
+  local stable_ids = M.stable_ids(bufnr)
+  local previous_by_stable = {}
+  for _, entry in pairs(tracked) do
+    if entry.stable_id then
+      previous_by_stable[entry.stable_id] = entry.slider.value
+    end
+  end
   local buses = require('strdl.mixer').bus_effects(lines)
   local active = {}
   local edited = {}
@@ -502,6 +512,10 @@ function M.refresh(bufnr)
     row_sliders[slider.row] = list
     local previous = tracked[slider.id]
     local current = previous and previous.slider or slider
+    local stable = stable_ids[slider.id]
+    if not previous and stable and previous_by_stable[stable] then
+      current.value = clamp(previous_by_stable[stable], current.min, current.max)
+    end
     if previous then
       local source_changed = current.initial ~= slider.value
         or current.min ~= slider.min or current.max ~= slider.max
@@ -554,6 +568,7 @@ function M.refresh(bufnr)
         -- identifies the slider's purpose (ADR-0095).
         entry.name = nil
         entry.highlight = item.highlight
+        entry.stable_id = stable_ids[slider.id]
         entry.label_width = vim.fn.strdisplaywidth(format_bar(item.slider, nil))
         tracked[slider.id] = entry
       end
@@ -585,6 +600,7 @@ function M.refresh(bufnr)
             bar_col = label_col + item.prefix_width + 1,
             label_width = item.label_width, name = item.name,
             highlight = item.highlight, trailing = entry_trailing,
+            stable_id = stable_ids[slider.id],
             below_line = false, virt_row = nil,
           }
           row_offset = row_offset + item.label_width + 1
@@ -925,6 +941,170 @@ function M.restore_values(bufnr, values)
   return count
 end
 
+--- Return the persistent slider-id registry for one buffer, creating it on demand.
+---@param bufnr bufnr Target buffer.
+---@return table Mutable `{ next, by_key, by_mark }` registry.
+---@private
+local function id_registry(bufnr)
+  local registry = state.ids[bufnr]
+  if not registry then
+    registry = { next = 0, by_key = {}, by_mark = {}, order = {} }
+    state.ids[bufnr] = registry
+  end
+  return registry
+end
+
+--- Bind persistent extmark ids to slider-controlled parameter slots.
+---
+--- Slots describe numeric parameter positions in either `slider(...)` or
+--- static form as `{ row, col, key }`: zero-based row, byte column of the
+--- numeric literal and a semantic key. Existing keys keep their integer
+--- extmark id and stable string id across variant switches, preset swaps and
+--- mixer removal; extmarks for absent slots are deleted from the buffer while
+--- their reserved ids remain available for rebinding. This durable identity
+--- serves mixer memory and future slider-backed presets.
+---@param bufnr bufnr Target buffer.
+---@param slots table[] Ordered slots `{ row, col, key }`.
+---@return table<string,string> Stable id string per semantic slot key.
+---@note Side effect: creates, moves or deletes invisible NS_IDS extmarks.
+function M.bind_slots(bufnr, slots)
+  if not vim.api.nvim_buf_is_valid(bufnr) then return {} end
+  local registry = id_registry(bufnr)
+  local active = {}
+  for _, slot in ipairs(slots) do
+    active[slot.key] = true
+  end
+  for key, mark in pairs(registry.by_key) do
+    if not active[key] then
+      pcall(vim.api.nvim_buf_del_extmark, bufnr, NS_IDS, mark)
+      registry.by_mark[mark] = nil
+    end
+  end
+  local out = {}
+  for _, slot in ipairs(slots) do
+    local mark = registry.by_key[slot.key]
+    if not mark then
+      while #registry.order >= MAX_SLIDERS * 2 do
+        local oldest = table.remove(registry.order, 1)
+        if oldest then
+          local old_mark = registry.by_key[oldest]
+          if old_mark then registry.by_mark[old_mark] = nil end
+          registry.by_key[oldest] = nil
+        end
+      end
+      registry.next = registry.next + 1
+      mark = registry.next
+      registry.by_key[slot.key] = mark
+      registry.order[#registry.order + 1] = slot.key
+    end
+    local ok = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS_IDS,
+      slot.row, slot.col, { id = mark, right_gravity = false })
+    if ok then
+      registry.by_mark[mark] = slot.key
+      out[slot.key] = STABLE_ID_PREFIX .. tostring(mark)
+    end
+  end
+  return out
+end
+
+--- Map current positional slider ids to persistent stable ids.
+---
+--- Each NS_IDS extmark inside a `slider(...)` call identifies that control;
+--- its stable id survives buffer edits, UTF-16 id shifts and variant rewrites.
+---@param bufnr bufnr Target buffer.
+---@return table<string,string> Stable id per positional slider id.
+function M.stable_ids(bufnr)
+  if not vim.api.nvim_buf_is_valid(bufnr) then return {} end
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local descriptors = find_slider_calls(lines)
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, NS_IDS, 0, -1, {})
+  table.sort(marks, function(a, b)
+    if a[2] == b[2] then return a[3] < b[3] end
+    return a[2] < b[2]
+  end)
+  local out = {}
+  local mark_index = 1
+  for index, descriptor in ipairs(descriptors) do
+    local next_col = #(lines[descriptor.row + 1] or '')
+    for following = index + 1, #descriptors do
+      if descriptors[following].row ~= descriptor.row then break end
+      next_col = descriptors[following].col
+      break
+    end
+    while mark_index <= #marks and marks[mark_index][2] < descriptor.row do
+      mark_index = mark_index + 1
+    end
+    while mark_index <= #marks and marks[mark_index][2] == descriptor.row
+      and marks[mark_index][3] < descriptor.col do
+      mark_index = mark_index + 1
+    end
+    if mark_index <= #marks and marks[mark_index][2] == descriptor.row
+      and marks[mark_index][3] >= descriptor.col
+      and marks[mark_index][3] <= next_col then
+      out[descriptor.id] = STABLE_ID_PREFIX .. tostring(marks[mark_index][1])
+      mark_index = mark_index + 1
+    end
+  end
+  return out
+end
+
+--- Report all reserved stable ids by semantic slot key for one buffer.
+---
+--- Includes keys whose extmarks are currently absent (for example while a
+--- mixer is removed or another preset is active), so returning to a preset
+--- rebinds its original ids.
+---@param bufnr bufnr Target buffer.
+---@return table<string,string> Stable id string per semantic slot key.
+function M.stable_ids_by_key(bufnr)
+  if not vim.api.nvim_buf_is_valid(bufnr) then return {} end
+  local registry = state.ids[bufnr]
+  if not registry then return {} end
+  local out = {}
+  for key, mark in pairs(registry.by_key) do
+    out[key] = STABLE_ID_PREFIX .. tostring(mark)
+  end
+  return out
+end
+
+--- Report live slider values keyed by their persistent stable ids.
+---@param bufnr bufnr Target buffer.
+---@return table<string,number> Live value per stable slider id.
+function M.stable_values(bufnr)
+  local ids = M.stable_ids(bufnr)
+  local live = M.live_values(bufnr)
+  local out = {}
+  for id, value in pairs(live) do
+    local stable = ids[id]
+    if stable then out[stable] = value end
+  end
+  return out
+end
+
+--- Restore saved live values by persistent stable id.
+---@param bufnr bufnr Target buffer.
+---@param values table<string,number> Saved values keyed by stable id.
+---@return number Count of restored sliders.
+function M.restore_stable_values(bufnr, values)
+  if type(values) ~= 'table' then return 0 end
+  local ids = M.stable_ids(bufnr)
+  local targets = {}
+  for id, stable in pairs(ids) do
+    if values[stable] then targets[id] = values[stable] end
+  end
+  return M.restore_values(bufnr, targets)
+end
+
+--- Remove all persistent slider-id extmarks and registry state for one buffer.
+---@param bufnr bufnr Target buffer.
+---@return nil Nothing; NS_IDS extmarks and registry state are cleared.
+---@note Side effect: deletes NS_IDS extmarks; caller checks buffer validity.
+function M.clear_ids(bufnr)
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    pcall(vim.api.nvim_buf_clear_namespace, bufnr, NS_IDS, 0, -1)
+  end
+  state.ids[bufnr] = nil
+end
+
 --- Install slider autocmds and highlight group.
 ---
 ---@param opts table|nil Options: `enabled` (defaults true), `mouse` (defaults true).
@@ -959,6 +1139,7 @@ function M.setup(opts)
     group = state.augroup,
     callback = function(args)
       clear_buffer(args.buf)
+      M.clear_ids(args.buf)
       state.buffers[args.buf] = nil
     end,
   })
@@ -967,8 +1148,10 @@ function M.setup(opts)
     callback = function()
       for bufnr in pairs(state.buffers) do
         if vim.api.nvim_buf_is_valid(bufnr) then clear_buffer(bufnr) end
+        M.clear_ids(bufnr)
       end
       state.buffers = {}
+      state.ids = {}
     end,
   })
   return state.enabled
@@ -984,10 +1167,12 @@ function M.shutdown()
   end
   for bufnr in pairs(state.buffers) do
     if vim.api.nvim_buf_is_valid(bufnr) then clear_buffer(bufnr) end
+    M.clear_ids(bufnr)
   end
   state.drag = nil
   state.buffers = {}
   state.labels = {}
+  state.ids = {}
 end
 
 return M

@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **59** `:Strdl*` commands (58 named plus bare `:Strdl`); all are
+There are **61** `:Strdl*` commands (60 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -66,14 +66,14 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | `:StrdlNew` | Open a new unnamed Strudel buffer in the current window and `:lcd` to the Strudel Vault so `:w <name>.strdl` saves there | `new_buffer()` |
 | `:StrdlMetadata` | Insert/update `@strdl` title/tags/description header | `metadata()` |
 | `:StrdlScaffold` | Insert C major / 120 BPM intro/verse/chorus/outro + studio mixer + `arrange` scaffold | `scaffold()` |
-| `:StrdlScaffoldWizard` | Prompt for key, mode, motif style, BPM, meter, instruments and optional layers, then insert | `scaffold_wizard()` |
+| `:StrdlScaffoldWizard` | Prompt for style, instrument preset picks, section names, key, mode, motif style, BPM, meter, instruments and optional layers, then insert | `scaffold_wizard()` |
 | `:StrdlScaffoldRetune` | Prompt for new key/tempo and update an existing scaffold's constants in place | `scaffold_wizard({ mode = 'retune' })` |
 | `:StrdlScaffoldTempo {bpm}` | Set only the scaffold BPM constant without prompts | `scaffold_tempo()` |
 | `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute a layer (`drums`, `bass`, `synth`, `counter`, `chords`, `all`) | `scaffold_layer()` |
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place | `scaffold_harmony()` |
 | `:StrdlScaffoldSection [cycle]` | Report the live `arrange` section from cps/time, or for an explicit cycle | `scaffold_section()` |
 | `:StrdlEffect [chain] [static\|sliders]` | Apply, toggle, swap or clear a vetted effect chain on the instrument under the cursor; no argument opens the fuzzy picker | `apply_effect()` |
-| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | Apply, refresh, toggle, swap or remove an opt-in global mixer preset over shared Strudel buses | `mixer()`, `mixer_toggle()` |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders\|toggle]` | Apply, refresh, toggle sliders/static or toggle/remove an opt-in global mixer preset; evaluates the buffer | `mixer()`, `mixer_toggle()`, `mixer_toggle_variant()` |
 | `:StrdlMixerBus [effect]` | Add a vetted effect bus wired to every track in the mixer; no argument opens the fuzzy picker | `mixer_bus()` |
 | `:StrdlRestartLsp` | Restart the built-in `strudel_lsp` client | `restart_lsp()` |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Change diagnostic display only | `diagnostics()` |
@@ -82,10 +82,11 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | `:StrdlMcpDoc <id\|uri>` | Read full Strudel guide/entity prose via opt-in MCP resources/read | `mcp_doc()` |
 | `:StrdlGrantMcpEval` | Grant short-lived muted runtime evaluation to `strudel-mcp` (ADR-0083) | `mcp_grant_eval()` |
 | `:StrdlRevokeMcpEval` | Revoke muted runtime evaluation and stop its helper | `mcp_revoke_eval()` |
-| `:StrdlSidebar [section\|word]` | Toggle/focus six-tab sidebar or show a word popup | `sidebar.*` |
+| `:StrdlSidebar [section\|word]` | Toggle/focus five-tab sidebar or show a word popup | `sidebar.*` |
 | `:StrdlReference [filter]` | Search the offline Strudel reference | `reference.*` |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Browse snippets / all sample sources | `snippets` / `samples()` |
-| `:StrdlLogs` / `:StrdlPerf` | Structured logs / advisory budgets and counters | `logs()` / `perf()` |
+| `:StrdlVoices [filter]` | Browse offline name-only voice handles with insert, swap and preview | `voices()` |
+| `:StrdlLogs` / `:StrdlConsole` / `:StrdlPerf` | Structured logs / live console float / advisory budgets and counters | `logs()` / `console()` / `perf()` |
 | `:StrdlBootstrap` | One-step opt-in pinned LSP + parser + helper deps install (network) | `bootstrap()` |
 | `:StrdlInstallRuntime` | Opt-in helper dependency install (network) | `install_runtime()` |
 
