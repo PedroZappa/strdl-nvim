@@ -1,8 +1,9 @@
 # ADR-0103: Offline sample voice catalogue, provenance and handle edits
 
-- **Status:** Accepted (2026-12-31, operator decision). The decision is approved;
-  implementation remains outstanding in
-  [R-152](../ROADMAP.md) and is not yet authorized.
+- **Status:** Accepted (2026-12-31, operator decision). Implemented 2027-01-01
+  under [R-152](../ROADMAP.md); its picker surface was amended the same day to
+  the built-in float in Decision 6. The opt-in operator wizard walk and its
+  recorded verdicts remain outstanding.
 - **Date:** 2026-12-31
 - **Relates to:** [ADR-0025](0025-license-and-provenance-audit.md),
   [ADR-0030](0030-offline-synth-only-audio.md),
@@ -28,7 +29,8 @@ ships `strudel-samples-2026-12-25`: an offline, name-only snapshot of 1,059
 voice names with `origin` and `source` fields (850 `sample-map`, 67
 `bank-alias`, 125 `soundfont`, 6 `synth-waveform`, 4 `synth-noise`, 7
 `zzfx-synth`). Its seven map sources correspond to the seven registered URLs.
-`strdl.nvim` does not consume this snapshot today.
+`strdl.nvim` now consumes its name-only derivative
+`lua/strdl/data/sound-voices.json` in `:StrdlVoices` and the Sounds folders.
 
 Constraints from prior decisions: no fetch or cache by the sidebar or picker
 (ADR-0031, ADR-0053); known license provenance and attribution for reused data
@@ -74,9 +76,9 @@ require an explicit per-session grant (ADR-0012).
    is vendored.
 3. Entries contain only the handle name, `origin`, `source` and a stable
    category id. The provenance metadata is recorded in ADR-0025's inventory
-   when R-152 lands the generated file; no change to this project's AGPL-3.0
-   license is made. Regeneration happens on an explicit LSP pin bump and
-   requires rechecking the upstream license notes.
+   for the landed `lua/strdl/data/sound-voices.json`; no change to this
+   project's AGPL-3.0 license is made. Regeneration happens on an explicit
+   LSP pin bump and requires rechecking the upstream license notes.
 
 ### Category taxonomy and gating
 
@@ -95,10 +97,22 @@ require an explicit per-session grant (ADR-0012).
 
 ### Insert and swap semantics
 
-6. `:StrdlVoices [filter]` / `strdl.voices(opts)` uses the shared
-   `telescope.pick` + `snippets.fallback_pick` contract with `insert`,
-   `swap` and `preview_only` actions, filtering by name, category and source.
-   No new picker engine or dependency is added.
+6. `:StrdlVoices [insert|swap|preview] [filter]` / `strdl.voices(opts)` opens
+   the built-in rounded fuzzy float picker from `strdl.scaffold_picker`,
+   matching the `:StrdlScaffoldWizard` layout: an editable prompt float beside
+   a live preview float with `insert`, `swap` and `preview_only` actions,
+   filtering by name, category and origin. The default action follows the
+   cursor via `M.default_action` (`swap` inside a quoted `s`/`sound` literal,
+   `insert` otherwise); a reserved leading command keyword or explicit
+   `opts.action` overrides it, `<Tab>` cycles actions inside the float with
+   live title and preview updates, and `prompt_action = true` forces an
+   action float. Swapping a known handle seeds the fuzzy prompt with its
+   source-derived category (`M.swap_seed`, e.g. `bd` → `uzu-drumkit`);
+   backspace clears it and an explicit filter overrides it. `preview_only`
+   shows the resulting line without editing.
+   Amended 2027-01-01 by operator decision: voices do not use
+   `telescope.pick` or `snippets.fallback_pick`; other pickers keep their
+   existing contracts. No new picker engine or dependency is added.
 7. A pure `sound_at_cursor(bufnr, row, col)` resolves a cursor inside a
    single-line quoted literal argument of `s("...")` or `sound('...')`,
    returning its byte range, quote style and the handle token under the
@@ -111,15 +125,22 @@ require an explicit per-session grant (ADR-0012).
      content when it is a single handle, preserving quote style and trailing
      chain calls such as `.gain(...)`;
    - `preview_only` shows the resulting line without editing.
-8. Swap rejects an unmodifiable buffer, a comment, or a cursor outside a
-   quoted `s`/`sound` literal with an explicit WARN notice and no edit, rather
-   than inserting a duplicate call. No pick action evaluates the buffer,
-   starts a set, fetches audio, or grants audio consent.
+8. `M.swap_refusal` is the pure check shared by `M.pick` and `M.apply_voice`:
+   an explicit swap with a cursor outside a quoted `s`/`sound` literal or not
+   on a voice token emits a WARN and refuses *before* opening a picker, since
+   no pick could succeed. Swap also rejects unmodifiable buffers and comments
+   with an explicit WARN notice and no edit, rather than inserting a duplicate
+   call. No pick action evaluates the buffer, starts a set, fetches audio, or
+   grants audio consent.
 
 ## Consequences
 
 - R-152's implementation work is bounded by this decision: offline generated
-  data, source-derived folders, shared picker contract and pure handle edits.
+  data, source-derived folders, the built-in fuzzy float picker and pure
+  handle edits.
+  All four landed on 2027-01-01 with deterministic specs; the 2027-01-01
+  operator amendment moved `:StrdlVoices` to the built-in fuzzy float, and
+  the opt-in operator wizard walk remains.
 - License provenance stays auditable: name-only derivative with upstream
   `licenseNote` preserved, no unlicensed audio or map JSON vendored.
 - No `config_version`, `strdl/1` protocol, pin, consent or default mapping

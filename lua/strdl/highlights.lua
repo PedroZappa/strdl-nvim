@@ -35,6 +35,8 @@ M.GROUPS = {
   StrdlSidebarTab = { link = 'Statement', bold = true, underline = true },
   StrdlSidebarTabInactive = { link = 'Comment' },
   StrdlSidebarFolder = { link = 'Directory' },
+  StrdlSidebarFamily = { link = 'Type', bold = true },
+  StrdlSidebarVoice = { link = 'String' },
   StrdlSidebarFilter = { link = 'WarningMsg' },
   StrdlSidebarFold = { link = 'WarningMsg', bold = true, underline = true },
   StrdlSidebarAction = { link = 'PmenuSel', bold = true },

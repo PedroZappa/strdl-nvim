@@ -1,0 +1,318 @@
+{
+  "version": "strdl/drum-machine-notes/1",
+  "provenance": "Curated original one-sentence historical summaries of the cited public sources; no source prose copied verbatim. Unverified families are omitted so the hover falls back to derived context.",
+  "sources": {
+    "s1": "https://rolandcorp.com.au/blog/roland-drum-machine-chronicle-1964-2016",
+    "s2": "https://articles.roland.com/cr-78-the-whole-story",
+    "s3": "https://support.roland.com/hc/en-us/articles/201963649-CR-8000-Technical-Specifications",
+    "s4": "https://www.soundonsound.com/music-business/history-roland-part-3",
+    "s5": "https://www.soundonsound.com/people/history-roland-part-2",
+    "s6": "https://www.soundonsound.com/music-business/history-roland-part-4",
+    "s7": "https://soundonsound.com/reviews/roland-mc202",
+    "s8": "https://soundonsound.com/reviews/roland-sh-101-sh-09",
+    "s9": "https://soundonsound.com/music-business/roland-system-100",
+    "s10": "https://lumbeat.com/drum-machine/machines/boss-dr-110",
+    "s11": "https://lumbeat.com/drum-machine/machines/boss-dr-55",
+    "s12": "https://lumbeat.com/drum-machine/machines/akai-mpc60",
+    "s13": "http://www.muzines.co.uk/articles/akai-xr10/387",
+    "s14": "https://www.alesis.com/company.html",
+    "s15": "https://lumbeat.com/drum-machine/machines/alesis-sr-16",
+    "s16": "https://www.casio.com/intl/electronic-musical-instruments/brands/casiotone/history",
+    "s17": "https://www.computinghistory.org.uk/det/35150/Casio-VL-Tone",
+    "s18": "https://www.soundonsound.com/music-business/30-years-emu",
+    "s19": "https://www.soundonsound.com/music-business/e-mu-systems-sp-1200",
+    "s20": "https://lumbeat.com/drum-machine/machines/linn-9000",
+    "s21": "https://www.rogerlinndesign.com/about/about-museum",
+    "s22": "https://lumbeat.com/drum-machine/machines/linn-lm-1",
+    "s23": "https://www.rogerlinndesign.com/about/roger-faq",
+    "s24": "https://sonicstate.com/news/2004/01/19/wnamm04-akais-newest-mpc-ships",
+    "s25": "https://www.tomoberheim.com/historical-products",
+    "s26": "https://www.perfectcircuit.com/signal/1980s-drum-machines",
+    "s27": "https://www.vintagesynth.com/sequential-circuits/tom",
+    "s28": "https://simmonsdrums.net/history",
+    "s29": "https://www.muzines.co.uk/articles/yamaha-rm50/10494",
+    "s30": "https://www.muzines.co.uk/articles/false-economies/9124",
+    "s31": "https://lumbeat.com/drum-machine/machines/yamaha-rx5",
+    "s32": "https://www.smemmusic.ch/en/yamaha-ry-30-digital-rhythm-programmer",
+    "s33": "https://www.muzines.co.uk/articles/yamaha-tg33-vector-expander/7385",
+    "s34": "https://en.wikipedia.org/wiki/Doepfer_MS-404",
+    "s35": "https://soundonsound.com/reviews/korg-ddm110",
+    "s36": "https://soundonsound.com/music-business/history-korg-part-1",
+    "s37": "https://soundonsound.com/reviews/korg-m1-retrozone",
+    "s38": "https://soundonsound.com/music-business/history-korg-part-2",
+    "s39": "https://www.muzines.co.uk/articles/mfb-digital-drum-machine/7888",
+    "s40": "https://en.wikipedia.org/wiki/Moog_Concertmate_MG-1",
+    "s41": "https://vintagesynth.com/rhodes/chroma-polaris",
+    "s42": "https://ace-tone.com/about",
+    "s43": "https://hollowsun.com/nostalgia/contributors/sakata",
+    "s44": "https://en.wikipedia.org/wiki/Serge_synthesizer",
+    "s45": "https://vintagesynth.com/misc/stix.php",
+    "s46": "https://drummachineshavenosoul.com/museum/univox-micro-rhythmer-12"
+  },
+  "notes": {
+    "RolandCompurhythm1000": {
+      "note": "Roland's 1986 CR-1000 Digital Drummer used 16 PCM sounds similar to the TR-505, with 24 patterns and MIDI.",
+      "source": "s1"
+    },
+    "RolandCompurhythm78": {
+      "note": "Roland's late-1978 CR-78 was its first computer-controlled programmable drum machine, heard on 'Heart of Glass'.",
+      "source": "s2"
+    },
+    "RolandCompurhythm8000": {
+      "note": "Roland's CR-8000 CompuRhythm (1981-86) paired 13 analog sounds with presets, programmable patterns and DIN sync.",
+      "source": "s3"
+    },
+    "RolandD110": {
+      "note": "Roland's 1988 D110 rack synth used cut-down MT32-derived LA synthesis with the PG10 programmer.",
+      "source": "s4"
+    },
+    "RolandD70": {
+      "note": "Roland's 1990 D70 Super LA synthesizer was billed as the D50's successor with DLM modulation.",
+      "source": "s4"
+    },
+    "RolandDDR30": {
+      "note": "Roland's 1985 DDR30 drum module partnered the PAD8 Octapad with four variations of six sounds.",
+      "source": "s5"
+    },
+    "RolandJD990": {
+      "note": "Roland's 1993 JD990 was a 2U rack module combining JD800 ROMs and JV80 waves.",
+      "source": "s6"
+    },
+    "RolandMC202": {
+      "note": "Roland's 1983 MC202 paired an SH101-derived monosynth with a two-channel step sequencer.",
+      "source": "s7"
+    },
+    "RolandMC303": {
+      "note": "Roland's 1996 MC303 Groovebox digitized the TB303, TR808 and TR909 into one eight-track groovebox.",
+      "source": "s6"
+    },
+    "RolandMT32": {
+      "note": "Roland's 1987 MT32 home MIDI expander brought a limited form of D50 LA synthesis to a mass market.",
+      "source": "s4"
+    },
+    "RolandR8": {
+      "note": "Roland's 1989 R8 Human Rhythm Composer offered repitchable drum samples and a 'human feel' parameter.",
+      "source": "s4"
+    },
+    "RolandS50": {
+      "note": "Roland's 1986 S50 was a 12-bit 16-voice sampler with a graphical OS, overshadowed by Akai's S900.",
+      "source": "s4"
+    },
+    "RolandSH09": {
+      "note": "Roland's 1978 SH09 was its cheapest single-oscillator monosynth, with sample & hold and a self-oscillating filter.",
+      "source": "s8"
+    },
+    "RolandSystem100": {
+      "note": "Roland's 1975 System 100 was a semi-modular analog system with a 24 dB diode ladder filter.",
+      "source": "s9"
+    },
+    "RolandTR505": {
+      "note": "Roland's 1986 TR505 combined TR707 and TR727 samples in a low-cost 16-tone MIDI drum machine.",
+      "source": "s1"
+    },
+    "RolandTR606": {
+      "note": "Roland's early-1980s TR606 Drumatix was an affordable analog drum machine made to pair with the TB303.",
+      "source": "s5"
+    },
+    "RolandTR626": {
+      "note": "Roland's 1987 TR626 was a 12-bit sample-based advance on the TR505 with user patterns and a matrix display.",
+      "source": "s1"
+    },
+    "RolandTR707": {
+      "note": "Roland's 1984 TR707 was its first all-digital Rhythm Composer, with 15 PCM samples and MIDI velocity.",
+      "source": "s5"
+    },
+    "RolandTR727": {
+      "note": "Roland's 1985 TR727 was the Latin-percussion variant of the TR707, with individual sliders and outputs.",
+      "source": "s1"
+    },
+    "RolandTR808": {
+      "note": "Roland's 1980 analog TR808 had non-volatile pattern memory; its long kick and hats later shaped house and hip-hop.",
+      "source": "s5"
+    },
+    "RolandTR909": {
+      "note": "Roland's 1983 TR909 mixed analog drums with digital cymbals and MIDI; it became a foundation of house and techno.",
+      "source": "s5"
+    },
+    "BossDR110": {
+      "note": "Boss's DR-110 (1983/84) was a pocket analog box with six sounds, an LCD step grid and a praised handclap.",
+      "source": "s10"
+    },
+    "BossDR220": {
+      "note": "Boss's mid-1980s DR-220A/E were budget sample-based Dr. Rhythms: acoustic (A) and electronic (E) kits.",
+      "source": "s1"
+    },
+    "BossDR550": {
+      "note": "Boss's DR-550 (1989/90) moved the line to 16-bit samples with 48 sounds and MIDI In.",
+      "source": "s1"
+    },
+    "BossDR55": {
+      "note": "Boss's DR-55 (1979/80) was its first battery-powered four-sound step drum machine, designed by Tadao Kikumoto.",
+      "source": "s11"
+    },
+    "AkaiMPC60": {
+      "note": "Roger Linn and Akai's 1988 MPC60 fused a 12-bit sampler, 16-pad drum machine and MIDI sequencer.",
+      "source": "s12"
+    },
+    "AkaiXR10": {
+      "note": "Akai's 1990 XR10 budget drum machine paired 16-bit PCM sounds with presets and programmable patterns.",
+      "source": "s13"
+    },
+    "AlesisHR16": {
+      "note": "Alesis's 1987 HR-16 brought affordable 16-bit sampled drums and velocity pads, shaping electronic music.",
+      "source": "s14"
+    },
+    "AlesisSR16": {
+      "note": "Alesis's 1990 SR-16 followed the HR-16 with 233 16-bit sounds and A/B parts, staying on sale for decades.",
+      "source": "s15"
+    },
+    "CasioRZ1": {
+      "note": "Casio's 1986 RZ-1 rhythm composer offered 12-bit sampled drum sounds and became a hip-hop and house staple.",
+      "source": "s16"
+    },
+    "CasioSK1": {
+      "note": "Casio's 1986 SK-1 sampling keyboard brought microphone sampling to the mass market, selling over a million.",
+      "source": "s16"
+    },
+    "CasioVL1": {
+      "note": "Casio's VL-Tone (1980/81) paired a calculator with preset rhythms heard on Trio's 'Da Da Da'.",
+      "source": "s17"
+    },
+    "EmuDrumulator": {
+      "note": "E-mu's 1983 Drumulator brought sampled drums under $1000 by sharing 64 kB of 8-bit memory.",
+      "source": "s18"
+    },
+    "EmuModular": {
+      "note": "E-mu Systems' analog Modular System, first delivered in 1973, was a hand-built rival to Moog and ARP.",
+      "source": "s18"
+    },
+    "EmuSP12": {
+      "note": "E-mu's 1985 SP-12 added 12-bit user sampling to the Drumulator design; its gritty samples shaped hip-hop.",
+      "source": "s19"
+    },
+    "Linn9000": {
+      "note": "Linn Electronics' 1984 9000 added user sampling, MIDI and a 32-track sequencer; bugs helped sink the company.",
+      "source": "s20"
+    },
+    "LinnDrum": {
+      "note": "Linn Electronics' 1982 LinnDrum was the cheaper sampled successor to the LM-1, adding crash and ride.",
+      "source": "s21"
+    },
+    "LinnLM1": {
+      "note": "Linn Electronics' LM-1 (announced 1979, sold from 1980) was the first programmable sampled-drum machine.",
+      "source": "s22"
+    },
+    "LinnLM2": {
+      "note": "'LM-2' is a misnomer: Roger Linn states the 1982 LinnDrum's front panel reads only 'LinnDrum'.",
+      "source": "s23"
+    },
+    "MPC1000": {
+      "note": "Akai's MPC1000, shipping in January 2004, was a compact 16-pad sampler and 64-track MIDI sequencer.",
+      "source": "s24"
+    },
+    "OberheimDMX": {
+      "note": "Oberheim's DMX (shipped fall 1981) was a programmable sampled drum machine with eight independent voices.",
+      "source": "s25"
+    },
+    "SequentialCircuitsDrumtracks": {
+      "note": "Sequential Circuits' 1984 Drumtraks was its first drum machine: 13 8-bit samples with per-sound tuning and MIDI.",
+      "source": "s26"
+    },
+    "SequentialCircuitsTom": {
+      "note": "Sequential Circuits' 1985 TOM had eight sampled sounds, wide tuning, reverse playback and plug-in cartridges.",
+      "source": "s27"
+    },
+    "SimmonsSDS400": {
+      "note": "Simmons's 1984 SDS 400 was an all-analog four-tom electronic drum system for acoustic drummers adding pads.",
+      "source": "s28"
+    },
+    "SimmonsSDS5": {
+      "note": "Simmons's SDS5/SDSV (1981/82) was the first fully electronic drum set, famous for its hexagonal pads.",
+      "source": "s28"
+    },
+    "YamahaRM50": {
+      "note": "Yamaha's 1U RM50 rhythm module (1992/93) packed 500 drum voices and six external trigger inputs.",
+      "source": "s29"
+    },
+    "YamahaRX21": {
+      "note": "Yamaha's 1985 RX21 was a budget nine-voice PCM drum machine reusing RX15 sounds at £249.",
+      "source": "s30"
+    },
+    "YamahaRX5": {
+      "note": "Yamaha's flagship RX5 (unveiled 1987; some sources say 1986) had 12-bit editable sounds and 12 outputs.",
+      "source": "s31"
+    },
+    "YamahaRY30": {
+      "note": "Yamaha's 1991 RY30 Rhythm Programmer combined 16-voice AWM2 drum sounds and a deep MIDI sequencer.",
+      "source": "s32"
+    },
+    "YamahaTG33": {
+      "note": "Yamaha's TG33 (1991) was a 32-voice AWM+FM vector-synthesis module with a built-in drum/percussion kit.",
+      "source": "s33"
+    },
+    "DoepferMS404": {
+      "note": "German maker Doepfer's 1994 TB-303-inspired analog monosynth had a 24 dB resonant ladder filter.",
+      "source": "s34"
+    },
+    "KorgDDM110": {
+      "note": "Korg's 1984/85 'Super Drums' PCM box was among the first digital drum machines to reach the mass market.",
+      "source": "s35"
+    },
+    "KorgKPR77": {
+      "note": "Korg's 1983/84 Programmable Rhythmer was an early user-programmable analog drum machine.",
+      "source": "s36"
+    },
+    "KorgKR55": {
+      "note": "Korg's 1979 analog preset rhythm unit superseded the Mini Pops series with more realistic drum sounds.",
+      "source": "s36"
+    },
+    "KorgM1": {
+      "note": "Korg's 1988 4 MB PCM workstation with effects and sequencer is reportedly the best-selling synth of all time.",
+      "source": "s37"
+    },
+    "KorgMinipops": {
+      "note": "Keio/Korg's Mini Pops line from 1966 onward used early solid-state rhythm circuits.",
+      "source": "s36"
+    },
+    "KorgPoly800": {
+      "note": "Korg's 1983/84 budget 8-DCO paraphonic polysynth with chorus and a 256-step sequencer was a commercial hit.",
+      "source": "s36"
+    },
+    "KorgT3": {
+      "note": "Korg's 1989 61-note T-series AI workstation succeeded the M1 with expanded sample ROM and disk drive.",
+      "source": "s38"
+    },
+    "MFB512": {
+      "note": "Manfred Fricke Berlin's 1983/84 MFB-512 was a low-cost German digital sampled drum machine sold as Syco in the UK.",
+      "source": "s39"
+    },
+    "MoogConcertMateMG1": {
+      "note": "Moog/Tandy's 1981 Radio Shack analog synth paired a 2-VCO Moog monosynth with a polyphonic organ section.",
+      "source": "s40"
+    },
+    "RhodesPolaris": {
+      "note": "Fender/Rhodes' 1984 six-voice analog polysynth with full MIDI was a lower-cost successor to the Rhodes Chroma.",
+      "source": "s41"
+    },
+    "RhythmAce": {
+      "note": "Ace Tone's Kakehashi-designed Rhythm Ace line, from the 1964 R-1 onward, popularized drum machines.",
+      "source": "s42"
+    },
+    "SakataDPM48": {
+      "note": "Sakata's 1984 22-sample digital drum machine was later licensed as the Hammond DPM48.",
+      "source": "s43"
+    },
+    "SergeModular": {
+      "note": "Serge Tcherepnin's analog modular system was built at CalArts from 1973 as a low-cost Moog/Buchla alternative.",
+      "source": "s44"
+    },
+    "SoundmastersR88": {
+      "note": "Sound Master's early-1980s programmable analog drum box was a close rival to the Boss DR-55.",
+      "source": "s45"
+    },
+    "UnivoxMicroRhythmer12": {
+      "note": "Univox's preset rhythm box offered twelve selections across five voices: kick, snare, claves, hat and cymbal.",
+      "source": "s46"
+    }
+  }
+}

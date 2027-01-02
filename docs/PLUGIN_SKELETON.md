@@ -931,7 +931,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlPerf` | `strdl.perf()` |
 | `:StrdlSnippets [filter]` | `strdl.snippets.pick({ filter = filter })` |
 | `:StrdlSamples [filter]` | `strdl.samples('local:', { filter = filter })` |
-| `:StrdlVoices [filter]` | `strdl.voices({ filter = filter })`; offline name-only catalogue, insert/swap/preview_only (ADR-0103) |
+| `:StrdlVoices [insert|swap|preview] [filter]` | `strdl.voices({ args = args })`; offline name-only catalogue, cursor-derived default action, `<Tab>` cycles (ADR-0103) |
 | `:StrdlLogs` / `:StrdlRestartLsp` | `strdl.logs()` / `strdl.restart_lsp()` |
 | `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` | `strdl.toggle_auto_eval()` / `strdl.toggle_save_eval()` / `strdl.history({})` |

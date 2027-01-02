@@ -22,9 +22,26 @@ Post-`v1.10.0` work in progress on `dev`.
 - R-152 sample voice handle picker and Sounds folders (ADR-0103): opt-in
   `make sound-voices-refresh` generates 1,059 name-only handles with provenance
   from `strudel-lsp-server@1.9.4` snapshot `strudel-samples-2026-12-25`;
-  `:StrdlVoices [filter]` / `strdl.voices(opts)` offers insert, swap and
-  preview_only through the shared picker contract with pure `sound_at_cursor`
-  / `apply_voice` range resolution; Sounds folders mirror seven map sources
+  `:StrdlVoices [insert|swap|preview] [filter]` / `strdl.voices(opts)` offers
+  insert, swap and preview_only in the built-in rounded fuzzy float with live
+  preview, cursor-derived default action, category-seeded swap queries,
+  `<Tab>` cycling and `prompt_action` (amended 2027-01-01 from the shared
+  Telescope/fallback contract) with pure
+  `sound_at_cursor` / `apply_voice` range resolution and early `swap_refusal`
+  before opening an unusable picker; Sounds voice categories gain
+  Reference-style folder icons, md-waveform (`U+F147D`) sample glyphs on
+  indented distinctly highlighted handle rows,
+  derived family subfolders above 60 handles, 16 General MIDI soundfont
+  families and 23 maker-prefix bank-alias folders with a distinct highlight,
+  width-driven one-to-four-column packing like Reference and aligned member
+  blocks beneath each folder, immediate tab switching on the header arrow keys,
+  cited notes across all 10 voice categories
+  (66 drum-machine families, 18 VCSL families, 125 GM handles, 62 aliases,
+  10 synth voices) and a compact
+  Strudel-highlighted example; a bottom Network Sample Maps section; sound
+  previews (`p/P`, `<CR>`) stay in a
+  small copyable float instead of a code scratch buffer while `i` inserts at
+  the code cursor like Reference; Sounds folders mirror seven map sources
   plus four offline groups with fold, `/` filter and `sample_maps` gating;
   opt-in `make voices-wizard` (6 human cases) covers queries, edits and
   audible handles. See `docs/VOICES_MANUAL.md`.
@@ -61,7 +78,7 @@ single minor release by operator decision on 2026-12-31.
   before validation and malformed frames, late Chromium launch teardown,
   evaluation-only vendor allowlist, exclusive `0600` context temp files,
   retryable MCP startup recovery, multi-row mini-span containment,
-  `ts.root()`/parser guards, reference generator dedupe, and opt-in harness
+  `ts.root()` /parser guards, reference generator dedupe, and opt-in harness
   cleanup.
  now derives mini-notation spans from the
   pinned `tree-sitter-strudel@3.0.2` CST (`string` and `template_string` nodes
@@ -76,7 +93,7 @@ single minor release by operator decision on 2026-12-31.
 - A1 implementation security audit fixes (ADR-0083): `revoke` now sends the
   token-authenticated control message before clearing the `0600` grant file
   and waits for the listener's ack; the listener tracks browser-level blocked
-  egress and reports `network_samples_blocked`/`truncated` instead of silent
+  egress and reports `network_samples_blocked` /`truncated` instead of silent
   success; generation and absolute expiry are rechecked before response
   commit; grant reads use `O_NOFOLLOW|O_CLOEXEC` + `fstat` uid/mode/size;
   process-group kill/reap with exponential respawn backoff; strict request
@@ -138,12 +155,12 @@ single minor release by operator decision on 2026-12-31.
 - The live context probe used by `make mcp-context-manual` reset the cursor to
   `(0, 2)` on every `:luafile` run, so C005 could never observe a moved cursor.
   The probe now preserves an existing cursor position, reports the actual
-  `cursor_line`/`cursor_utf16` from the written snapshot, and the writer's
+  `cursor_line` /`cursor_utf16` from the written snapshot, and the writer's
   default clock uses `vim.uv.gettimeofday()` for millisecond `captured_at_ms`
   freshness.
 - The opt-in `make mcp-context-manual` and `make mcp-runtime-manual` wizards
   stopped after the first recorded verdict: `run_case()` returned `false` on
-  `p`/`f`/`s`/`n`, which `main()` read as "quit", and each case created a new
+  `p` /`f`/`s`/`n`, which `main()` read as "quit", and each case created a new
   readline interface that dropped buffered input. Both now return false only
   on `q` and share one stdin line iterator across cases; regression specs
   assert every case is recorded and `q` stops early.
@@ -183,7 +200,7 @@ single minor release by operator decision on 2026-12-31.
   `:checkhealth strdl` reports the muted endpoint and status without the token;
   monotonic listener expiry, grant unlink and parent-death watchdog; cumulative
   blocked-egress counter with delta attribution. Hardened `MUTED_CSP` with
-  explicit `object-src`/`base-uri`/`frame-src` `'none'` directives and
+  explicit `object-src` /`base-uri`/`frame-src` `'none'` directives and
   replaced the machine-specific default `strudel-mcp` path in
   `scripts/mcp-runtime-query.mjs` with a portable sibling-checkout default
   and `STRDL_MCP_CONTEXT_SERVER` override. Applied the same `--resume` (`p`
@@ -223,13 +240,13 @@ single minor release by operator decision on 2026-12-31.
   (regression coverage above 32 sliders).
 - `make dev-nvim` now preloads every `strdl.*` module from the checkout into
   `package.preload`, so plugin-manager Lua loaders cannot mix an installed
-  older `strdl.slider` with the checkout's mixer (`:StrdlMixer ... sliders`).
+  older `strdl.slider` with the checkout's mixer (`:StrdlMixer... sliders`).
 - Neovim 0.11 compatibility: the section HUD no longer passes the open-only
   `noautocmd` key to `nvim_win_set_config`, which rejected it and left the HUD
   anchored to the pre-sidebar edge; layout failures now emit a warning instead
   of being swallowed.
 - macOS test portability: the vault cwd spec compares resolved paths so a
-  symlinked `/var/folders` temp directory matches `:lcd`'s real path.
+  symlinked `/var/folders` temp directory matches `:lcd` 's real path.
 
 ### Changed
 
@@ -237,8 +254,8 @@ single minor release by operator decision on 2026-12-31.
   generated `:StrdlScaffold` templates now render live `slider(...)` controls
   by default; pass `static` explicitly for fixed numeric values.
 - R-148: tuned mixer stem and bus slider values now carry across direct
-  `static`/`sliders` variant switches in the current buffer, as well as
-  `off`/`toggle` and no-argument refresh. Static gains stay within the vetted
+  `static` /`sliders` variant switches in the current buffer, as well as
+  `off` /`toggle` and no-argument refresh. Static gains stay within the vetted
   slider bounds (`strdl.effects.valid_suffix` accepts only bounded numeric
   tunes of catalogue chains). The 12-case `make mixer-wizard` catalog now has
   12/12 recorded human passes (2026-12-31).
@@ -271,19 +288,20 @@ single minor release by operator decision on 2026-12-31.
 ### Added
 
 - Opt-in `runtime.network.websocket = true` bridges upstream `websocket(addr)`
-  as a bounded JSON signal source (arbitrary `ws:`/`wss:` hosts, 8-connection /
+  as a bounded JSON signal source (arbitrary `ws:` /`wss:` hosts, 8-connection /
   64 KiB / 5-reconnect caps, teardown on stop/hush/re-evaluation, structured
   `websocket_event` logs). Default remains off with a fail-loud ADR-0076
   policy error; `websocket` added to offline reference data (R-135, ADR-0076).
 - Upstream init-hook parity (ADR-0072, R-130): opt-in
   `runtime.engine.feed_strudel = true`, user-supplied loopback soundfont
-  directory (`runtime.engine.soundfonts = { enable = true, dir = ... }`, no
+  directory (`runtime.engine.soundfonts = {enable = true, dir =... }`, no
   vendored assets or CDN fetch), and explicit per-session
   `:StrdlEnableAudioCapture` / `strdl.audio_devices()` bridging
   `web.getAudioDevices()` with `audio_capture_consent_required` enforcement.
 - Editor-side live slider controls (ADR-0070): `slider(v, min, max, step)`
   calls render inline virtual-text bars via extmarks without mutating buffer
-  text, and `<Left>`/`<Right>` (or `<C-Left>`/`<C-Right>`) push updates through
+  text, and `<Left>` /`<Right>` (or `<C-Left>` /`<C-Right>`) push updates
+  through
   an additive `slider.set` `strdl/1` control so a running set responds at query
   time without re-evaluation. `:StrdlSlider` toggles the controls;
   `visual.slider.enable = false` disables them.
@@ -310,15 +328,15 @@ single minor release by operator decision on 2026-12-31.
   with `strdl_print` log code; `print` is included in the offline reference
   dataset. `markcss` remains excluded (R-132, ADR-0074).
 - `_spectrum` now renders the pinned upstream scrolling waterfall (`speed`,
-  `min`/`max`, `color`) with persistent canvas history, and full-window
+  `min` /`max`, `color`) with persistent canvas history, and full-window
   `fscope` honors `smear`; remaining option no-ops are documented exactly
   (R-131, ADR-0073).
 - Sidebar Settings is compact and deduplicated: redundant browser-editor
   placeholders and mirrored editable keys are gone, Editable Settings values
   align in one column, and every sidebar hover/detail float clears the custom
   relative-number `statuscolumn`. Section headers and document titles now link
-  to `Statement` instead of `Title`/`Directory`, keeping them distinct from
-  `Identifier`-linked setting and console keys in themes that share colours.
+  to `Statement` instead of `Title` /`Directory`, keeping them distinct from
+  `Identifier` -linked setting and console keys in themes that share colours.
 - Fixed a save-eval Lua callback error when evaluation failed: the warning
   helper shadowed the `strdl.notify` module, so `notify.warn` indexed a
   function. Eval warnings now use a distinct local helper.
@@ -367,7 +385,7 @@ single minor release by operator decision on 2026-12-31.
   on demand without auto-opening (ADR-0069).
 - Full-window `vim.ui.img` background presentation for the nine underscoreless
   Strudel REPL draw methods (`pianoroll`, `punchcard`, `wordfall`, `spiral`,
-  `pitchwheel`, `scope`/`tscope`, `fscope`, `spectrum`, `animate`) and global
+  `pitchwheel`, `scope` /`tscope`, `fscope`, `spectrum`, `animate`) and global
   `pianoroll(...)` / `pitchwheel(...)` (ADR-0068), alongside the existing Hydra
   background. Underscore-prefixed calls stay inline. Includes the opt-in
   `make full-window-wizard` and `make real-full-window` checks; Hydra background
@@ -491,7 +509,7 @@ single minor release by operator decision on 2026-12-31.
   `web.setDefaultAudioContext()` before offline rendering, so first and repeat
   exports in one session produce valid RIFF/WAVE files (R-133).
 - `:checkhealth strdl` no longer throws when config validation fails (missing
-  `lsp`/`runtime` sections); selecting a Hydra visual source while visuals are
+  `lsp` /`runtime` sections); selecting a Hydra visual source while visuals are
   disabled now emits one non-modal notice naming `:StrdlVisual on`.
 
 ### Removed

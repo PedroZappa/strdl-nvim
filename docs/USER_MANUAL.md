@@ -634,17 +634,17 @@ and `visual.image.max_frame_bytes` bound capture and transport cost.
 ### 8.2 Backend and failure behavior
 
 Underscoreless Strudel REPL visual methods (`pianoroll()`, `punchcard()`,
-`wordfall()`, `spiral()`, `pitchwheel()`, `scope()`/`tscope()`, `fscope()`,
+`wordfall()`, `spiral()`, `pitchwheel()`, `scope()` /`tscope()`, `fscope()`,
 `spectrum()`, `animate()`, plus global `pianoroll(expr)` / `pitchwheel(expr)`)
 render as full-window `vim.ui.img` backgrounds with a negative z-index when
 `:StrdlVisual on` is active (ADR-0068). They are stripped from the code sent to
 Strudel (they return `this` upstream, so composition is preserved) and painted
 on a bounded hidden 960×540 canvas driven by the helper poll; upstream's own
-`#test-canvas`/rAF loops are never started. Underscore-prefixed calls stay
+`#test-canvas` /rAF loops are never started. Underscore-prefixed calls stay
 inline under the code line. Teardown on stop, pause, hush, disconnect and quit
 clears both hidden canvases and Neovim placements. Known deviations:
 `spectrum()` uses the pinned upstream scrolling waterfall
-(`speed`/`min`/`max`/`color`), and `scope()`/`fscope()` use the bounded
+(`speed`/`min`/`max`/`color`), and `scope()` /`fscope()` use the bounded
 64-sample analyser. `visual.background` (ADR-0080) adds a translucent dark
 scrim at `zindex = -1` above background visuals and a saved/restored
 high-contrast `winhighlight` profile for readability; both default on and
@@ -776,7 +776,7 @@ buffer do not share a signal. An explicit `id` in the call is respected instead.
 [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md).
 `_spectrum()` now renders the pinned upstream scrolling waterfall: each frame
 shifts the previous canvas left by `speed` pixels and paints one logarithmic
-frequency column at the right edge using `min`/`max` dB bounds and `color`
+frequency column at the right edge using `min` /`max` dB bounds and `color`
 (R-131, ADR-0073). Without an audio grant it draws a flat baseline; with
 `:StrdlEnableAudio` it follows the sound. Invalid or out-of-range values fall
 back to the documented defaults instead of hiding the column. Each call gets
@@ -788,7 +788,7 @@ full-window background, spectrum layers use a fresh canvas per frame and show
 only the current column. The silent baseline uses the configured colour and
 `pos` (white at 0.75 by default). `make real-spectrum-matrix` prints
 `PASS: 15 spectrum settings cases rendered` with baseline hash
-`a9568a21ec58` (identical for silent `min`/`max`, `scale`, `lean`, `thickness`,
+`a9568a21ec58` (identical for silent `min` /`max`, `scale`, `lean`, `thickness`,
 `speed`, `smear` and invalid values, while `pos` and colour cases differ).
 `make real-spectrum-bars` verified 36 unique live frames per widget, and
 `make real-spectrum-waterfall` prints
@@ -937,7 +937,7 @@ C major, 120 BPM template at the cursor in one undo step: `@strdl` metadata,
 mini-notation `introNotes` / `verseNotes` / `chorusNotes` / `outroNotes`
 strings, four separate `introVoice` / `verseVoice` / `chorusVoice` /
 `outroVoice` instrument bindings, four named section expressions, a
-marker-delimited `studio` mixer (`// @strdl mixer: begin studio` ... `end`)
+marker-delimited `studio` mixer (`// @strdl mixer: begin studio`... `end`)
 with dry-compensated `introMix` / `verseMix` / `chorusMix` / `outroMix` strips
 sending to one shared `studio` delay-and-hall bus (`s("bus").n(1)`, fixed
 `roomsize(4)`), and one `arrange([cycles, sectionMix], ...)` timeline routed
@@ -957,7 +957,7 @@ inserting.
 The setup wizard uses a built-in **fuzzy float picker** (no Telescope needed):
 a query float fuzzy-filters the options while a side preview float shows the
 generated source for the highlighted choice, including numeric prompts such as
-BPM and section cycles. `<Up>`/`<Down>` or `<C-p>`/`<C-n>` move the selection,
+BPM and section cycles. `<Up>` /`<Down>` or `<C-p>` /`<C-n>` move the selection,
 `<CR>` confirms and `<Esc>` cancels; nothing stacks in the command line.
 
 The wizard first offers **bundled starting styles** (`custom`, `minimal`,
@@ -1027,7 +1027,7 @@ grammar, so hand-written sections and extra declarations survive a retune.
 
 For faster mid-set edits, `:StrdlScaffoldTempo {bpm}` rewrites only `const BPM`;
 `:StrdlScaffoldLayer {drums|bass|synth|counter|chords|all} [on|off|toggle]`
-(and `<leader>s1`..`s5`) appends or removes a trailing `.gain(0)` on the layer
+(and `<leader>s1` ..`s5`) appends or removes a trailing `.gain(0)` on the layer
 binding, leaving `stack(...)` references and motifs intact; and
 `:StrdlScaffoldHarmony` cycles the chord progression formula and its `@strdl`
 style tag. Each is one undo step, prompt-free, and never evaluates — follow
@@ -1037,7 +1037,7 @@ with `<leader>se` or `<leader>sE` to hear the change.
 
 `:StrdlEffect [chain] [static|sliders]` or `<leader>sp` applies a vetted
 effect chain to the instrument under the cursor without evaluating or starting
-a set, in one undo step. Cursor on a scaffold `*Notes`/`*Voice` constant, a
+a set, in one undo step. Cursor on a scaffold `*Notes` /`*Voice` constant, a
 layer or section binding, a line inside `stack(...)`, or any Strudel pattern
 expression works; the chain always lands on its **own reassignment line**
 below a `let` declaration so long chains never crowd the instrument line:
@@ -1071,8 +1071,8 @@ Slider variants embed `slider(value, min, max, step)` calls; short lines show
 named extmark bars at end of line, while lines whose EOL bars would exceed 80
 display columns place unnamed bars on one aligned virtual row below the
 definition, each at its parent effect method name (ADR-0095).
-`<Left>`/`<Right>` (or
-`<C-Left>`/`<C-Right>` for 10× steps) adjust parameters live in a playing set
+`<Left>` /`<Right>` (or
+`<C-Left>` /`<C-Right>` for 10× steps) adjust parameters live in a playing set
 without re-evaluation. An opt-in human walk (`make effects-wizard`) covers the
 command, picker and sliders; see
 [`docs/EFFECTS_MANUAL.md`](EFFECTS_MANUAL.md).
@@ -1113,8 +1113,8 @@ every audio instrument to it at `0.25` with dry compensation; the default
 refresh, swap and toggle within the buffer (bus cap 16).
 
 Projects can add bounded presets in `.strdl/mixer.json` with a `presets`
-object mapping a preset name to `{ "buses": [{ "name", "chain", "variant"? }],
-"sends": { "<instrument>": { "<bus>": 0..1 } } }`. Chain names must come from
+object mapping a preset name to `{ "buses": [{"name", "chain", "variant"?}],
+"sends": {"<instrument>": {"<bus>": 0..1}} }`. Chain names must come from
 the vetted effect library; no arbitrary code is accepted. See
 [`docs/MIXER_MANUAL.md`](MIXER_MANUAL.md) and the opt-in `make mixer-wizard`.
 
@@ -1182,19 +1182,55 @@ network map registration (startup-only; synth sounds still work offline). See
 [ADR-0031](adr/0031-network-sample-maps.md) and
 [ADR-0053](adr/0053-unified-sample-picker.md).
 
-`:StrdlVoices [filter]` / `strdl.voices(opts)` browses 1,059 offline, name-only
-`s("...")` voice handles generated from the pinned `strudel-lsp-server@1.9.4`
-snapshot (`strudel-samples-2026-12-25`, ADR-0103). Filter by handle name,
-category, origin or source. Actions: `insert` puts `s("<voice>")` at the code
+`:StrdlVoices [insert|swap|preview] [filter]` / `strdl.voices(opts)` browses
+1,059 offline, name-only `s("...")` voice handles generated from the pinned
+`strudel-lsp-server@1.9.4` snapshot (`strudel-samples-2026-12-25`, ADR-0103).
+It opens the built-in rounded fuzzy float picker with a live preview float,
+matching `:StrdlScaffoldWizard` (no Telescope or `vim.ui.select` needed). The
+default action follows the cursor: `swap` inside a quoted `s("...")` or
+`sound('...')` literal, `insert` elsewhere. Swapping a known handle seeds the
+fuzzy prompt with its category (for example `bd` → `uzu-drumkit`) so sibling
+voices appear first; backspace clears it. The float is in insert mode for
+typing the query while the title and preview show the active action. An
+optional leading `insert`,
+`swap`, `preview` or `preview_only` keyword overrides that default; remaining
+words are the filter. `<Tab>` cycles actions inside the float, updating its
+title and preview; `prompt_action = true` in the Lua API forces an action
+float. `<Esc>` cancels. Actions: `insert` puts `s("<voice>")` at the code
 cursor; `swap` replaces the handle under the cursor inside `s("...")` or
 `sound('...')` (preserving quote style, mini-notation tokens and trailing
 chain calls in one undo step); `preview_only` shows the resulting line.
-Outside a quoted literal, `swap` refuses with a WARN notice. Browsing never
+Outside a quoted literal, explicit `swap` refuses with a WARN notice before
+opening a picker. Browsing never
 fetches maps or audio, evaluates or grants consent. In the sidebar Sounds tab,
-Voice Categories folders mirror the seven map sources plus four offline voice
-groups (`soundfont`, `synth-waveform`, `synth-noise`, `zzfx-synth`); `o`,
-`<CR>` and `/` toggle and filter them, and map-derived folders disappear when
+Voice Categories folders use the same folder icon as the Reference tab, while
+each voice handle is prefixed by the Nerd Font waveform glyph (`md-waveform`,
+`U+F147D`, ASCII `*` fallback). Categories
+mirror the seven map sources plus four offline voice groups (`soundfont`,
+`synth-waveform`, `synth-noise`, `zzfx-synth`); their indented handle rows use
+a distinct theme-linked highlight (`StrdlSidebarVoice`). Categories with more
+than 60 handles whose names carry a shared prefix before `_` (69 drum-machine
+families in `dough-tidal-drum-machines`, 18 in `dough-vcsl`) nest derived
+family subfolders (`StrdlSidebarFamily`, distinct from both the main folder
+and handle highlights). `soundfont` gets 16 General MIDI program-family
+folders and `todepond-bank-aliases` gets 23 maker-prefix folders, replacing
+their former uncollapsible overflow rows. Expanded family handles render in
+aligned blocks directly beneath their own folder column, one indentation step
+deeper, up to six handles per column with a bounded `+ N more` note.
+Derived family folders and their handle rows pack into one to four columns
+using the same width-driven grid as Reference methods. `h`/`l` and
+`<Left>`/`<Right>` step one folder or instrument column per press (not one
+character); on the header tab row they switch sections immediately, and cursor
+hover, `K`, `<CR>`, `i` and mouse clicks resolve the column under the cursor.
+Hover or `K` on a derived family subfolder shows the same compact context
+float as its inner handles: family name, a short description, derived voice
+roles (for example `bd`, `sd`, `hh`) and one Strudel-highlighted `## Example`
+call; a handle uses its own `s("<name>")` call as the example. Flat handles
+show a short description and the same highlighted example. `o`, `<CR>` and `/`
+toggle and filter folders, and map-derived folders disappear when
 `runtime.network.sample_maps = false`.
+Network Sample Maps sits at the bottom of the Sounds column, after the custom
+map rows.
 
 `runtime.network.websocket = false` by default (R-135, ADR-0076). Set it to
 `true` before starting the runtime to opt into upstream `websocket(addr)`,
@@ -1245,9 +1281,9 @@ normal vertical split. It is resizable with `:vertical resize 52`,
 `<C-w>>` /`<C-w><`, dragging the split border or the sidebar's own left edge,
 or these keys while the cursor is in the sidebar: `+` /`-` step by 2 columns,
 `[` /`]` step by 12 columns (half a reference method column), `m` / `M` snap
-to the minimum (36) or maximum (100), and `<leader>1`..`<leader>4` snap to
+to the minimum (36) or maximum (100), and `<leader>1` ..`<leader>4` snap to
 the narrowest width showing 1, 2, 3 or 4 reference method columns
-(36, 50, 74, 98). Bare `1`..`4` are left free so `<count>j/k` still works.
+(36, 50, 74, 98). Bare `1` ..`4` are left free so `<count>j/k` still works.
 Widths below 36 columns are clamped so tab titles stay whole in at most two
 rows and single-column reference entries never wrap; the same bound applies
 to `setup()` and live resizing. `:StrdlSidebar` leaves the cursor in the
@@ -1293,8 +1329,11 @@ five sections:
   `p` or `P` previews the file under the cursor in a non-focusing float that
   follows the cursor as you move with the arrow keys; press it again to close.
 - `sounds` — local sample files from `workspace.sample_root`, a small offline
-  synth list, and the network sample maps registered by the hidden page (the
-  sidebar displays them but never fetches them).
+  synth list, voice categories, and the network sample maps registered by the
+  hidden page (the sidebar displays them but never fetches them). `p`/`P` and
+  `<CR>` preview a sound snippet or provenance in a small float beside the
+  sidebar (never a code buffer); `i` inserts the snippet at the code cursor
+  with the same put semantics as Reference examples.
 - `reference` — Current, Reference, and Resources. Current stays pinned at the
   top with the tab row, closed off by a separator before the scrollable
   catalogue. Every Controls,
@@ -1941,7 +1980,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | External I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers |
-| `:StrdlVoices [filter]` | Offline name-only voice handle picker |
+| `:StrdlVoices [insert|swap|preview] [filter]` | Offline name-only voice handle picker |
 | `:Telescope strdl snippets` / `:Telescope strdl samples` | Telescope pickers (when installed) |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback, save eval, and history |
 | `:StrdlConsole` | Toggle the anchored bottom-right live console float |

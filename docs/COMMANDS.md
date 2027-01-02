@@ -85,7 +85,7 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | `:StrdlSidebar [section\|word]` | Toggle/focus five-tab sidebar or show a word popup | `sidebar.*` |
 | `:StrdlReference [filter]` | Search the offline Strudel reference | `reference.*` |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Browse snippets / all sample sources | `snippets` / `samples()` |
-| `:StrdlVoices [filter]` | Browse offline name-only voice handles with insert, swap and preview | `voices()` |
+| `:StrdlVoices [insert|swap|preview] [filter]` | Browse offline voice handles in a rounded fuzzy float; cursor-derived default action, `<Tab>` cycles | `voices()` |
 | `:StrdlLogs` / `:StrdlConsole` / `:StrdlPerf` | Structured logs / live console float / advisory budgets and counters | `logs()` / `console()` / `perf()` |
 | `:StrdlBootstrap` | One-step opt-in pinned LSP + parser + helper deps install (network) | `bootstrap()` |
 | `:StrdlInstallRuntime` | Opt-in helper dependency install (network) | `install_runtime()` |

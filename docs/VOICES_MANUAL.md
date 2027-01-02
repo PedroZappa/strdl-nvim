@@ -1,11 +1,33 @@
 # Voice handle picker and Sounds folder human walk (`voices-wizard`)
 
 This manual owns the opt-in human procedure for R-152 (ADR-0103): `:StrdlVoices`
-fuzzy queries, insert vs swap inside real code, refusal paths, Sounds folder
-mechanics and audible handles with explicit consent. Deterministic specs cover
-catalogue integrity, provenance, `sound_at_cursor` / `apply_voice` ranges, one
-undo step, picker parity and sidebar fold/filter state. Only a person at the
-terminal can confirm picker ergonomics and whether a handle actually sounds.
+fuzzy float queries, insert vs swap inside real code, refusal paths, Sounds
+folder mechanics and audible handles with explicit consent. The picker opens
+the built-in rounded fuzzy float with live preview (same layout as
+`:StrdlScaffoldWizard`), with no Telescope or `vim.ui.select` dependency.
+`:StrdlVoices [insert|swap|preview] [filter]` derives the default action from
+the cursor (`swap` inside a quoted `s`/`sound` literal, `insert` otherwise);
+a reserved leading keyword or `opts.action` overrides it, `<Tab>` cycles
+actions inside the float, and `prompt_action = true` forces an action float.
+When swapping a known handle such as `bd`, the fuzzy prompt is seeded with its
+source-derived category (`uzu-drumkit`) so sibling handles such as `cp` appear
+first; backspace clears the seed and an explicit filter overrides it. The
+float opens in insert mode for typing the fuzzy query (as in
+`:StrdlScaffoldWizard`); the active action is shown in the title and preview,
+not in Neovim's mode indicator.
+The description comes from two offline, cited datasets:
+`lua/strdl/data/drum-machine-notes.json` covers 66 of the 71
+`dough-tidal-drum-machines` families, and
+`lua/strdl/data/voice-category-notes.json` covers all 10 categories, the 20
+derived `dough-vcsl` instrument families, 125 General MIDI program handles, 62
+drum-machine bank aliases and the 10 offline synth waveform/noise handles.
+All notes are original one-sentence summaries with source URLs indexed in the
+files; five unverified drum-machine families are omitted and fall back to
+derived family context, and no source prose is copied verbatim.
+Deterministic specs cover catalogue integrity, provenance,
+`sound_at_cursor` / `apply_voice` ranges, one undo step, float lifecycle and
+sidebar fold/filter state. Only a person at the terminal can confirm picker
+ergonomics and whether a handle actually sounds.
 
 `make voices-wizard` is never part of `tests/run.sh`, `make check`,
 `make verify` or CI.
@@ -54,10 +76,13 @@ given. Operator-held logs stay gitignored per `docs/TEST_PLAN.md`.
 
 ## Triage
 
-- **Swap warns instead of editing:** the cursor must be inside a single-line
-  quoted `s("...")` or `sound('...')` literal outside a comment; check with
-  `require('strdl.voices').sound_at_cursor(0)`.
-- **Audible handle silent, no `eval_error`:** check `:StrdlLogs` for
+- **Swap warns instead of editing:** an explicit `:StrdlVoices swap` (or
+  `<Tab>` to `swap`) outside a single-line quoted `s("...")` or
+  `sound('...')` literal emits a WARN *before* opening the picker, since no
+  pick could succeed; check with
+  `require('strdl.voices').sound_at_cursor(0)`. The default action would be
+  `insert` outside a literal.
+- **Audible handle silent, no `eval_error` :** check `:StrdlLogs` for
   `sound <name> not found` or a map fetch warning. The sidebar and picker
   never fetch maps; startup registration depends on
   `runtime.network.sample_maps`.

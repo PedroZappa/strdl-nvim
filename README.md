@@ -48,7 +48,8 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
   ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md),
   [ADR-0044](docs/adr/0044-native-image-backend.md)).
 - **Live sliders** — `slider(value, min, max, step)` renders an inline
-  virtual-text bar in your buffer without mutating it; `<Left>`/`<Right>` on the
+  virtual-text bar in your buffer without mutating it; `<Left>` /`<Right>` on
+  the
   slider line push live values to the hidden engine so a playing set responds
   without re-evaluation (ADR-0070). `:StrdlSlider` toggles the controls; mouse
   dragging is enabled by default and can be disabled with
@@ -220,7 +221,7 @@ All 61 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlPreview [path]` | Preview an exported PNG (`vim.ui.img`) or WAV (consent-gated) locally |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | Explicit external I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers (Telescope or fallback) |
-| `:StrdlVoices [filter]` | Offline name-only `s("...")` voice picker with insert, swap and preview actions |
+| `:StrdlVoices [insert|swap|preview] [filter]` | Offline name-only `s("...")` fuzzy-float voice picker with cursor-derived default action |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback and save-triggered eval toggle |
 | `:StrdlConsole` | Toggle the bottom-right float streaming live console output |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |

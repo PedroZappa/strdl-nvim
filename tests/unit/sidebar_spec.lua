@@ -1512,7 +1512,7 @@ test.run('reference floats put tags on the title line and space synonyms', funct
   reference.setup({ path = fixture })
 end)
 
-test.run('top row arrows select tabs and <CR> confirms the selection', function()
+test.run('top row arrows switch tabs immediately', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
@@ -1528,22 +1528,23 @@ test.run('top row arrows select tabs and <CR> confirms the selection', function(
   test.eq(sidebar.status().tab_index, 3, 'selection starts on the active section')
 
   keymaps['<Right>']()
-  test.eq(sidebar.status().section, 'reference', 'an arrow does not switch the section')
-  test.eq(sidebar.status().tab_index, 4, 'right selects the next tab')
-  test.ok(vim.api.nvim_win_get_cursor(winid)[2] > 0, 'cursor jumps into the selected tab')
+  test.eq(sidebar.status().section, 'settings', 'right switches to the next section')
+  test.eq(sidebar.status().tab_index, 4, 'tab index matches the active section')
+  test.ok(vim.api.nvim_win_get_cursor(winid)[2] > 0, 'cursor stays on the selected tab')
   keymaps['<Right>']()
-  test.eq(sidebar.status().tab_index, 5, 'a second right selects the following tab')
+  test.eq(sidebar.status().section, 'export', 'a second right switches again')
+  test.eq(sidebar.status().tab_index, 5, 'tab index advances')
   keymaps['<Left>']()
-  test.eq(sidebar.status().tab_index, 4, 'left steps back one tab')
+  test.eq(sidebar.status().section, 'settings', 'left switches back one section')
+  test.eq(sidebar.status().tab_index, 4, 'tab index steps back')
   keymaps['<CR>']()
-  test.eq(sidebar.status().section, 'settings', '<CR> confirms the selected tab')
-  test.eq(sidebar.status().tab_index, 4, 'selection matches the active section')
+  test.eq(sidebar.status().section, 'settings', '<CR> keeps the active tab')
 
   keymaps['<Right>']()
   keymaps['<Right>']()
   keymaps['<Right>']()
   test.eq(sidebar.status().tab_index, 2, 'selection wraps around the tabs')
-  test.eq(sidebar.status().section, 'settings', 'wrapping does not switch the section')
+  test.eq(sidebar.status().section, 'sounds', 'wrapping switches to the wrapped section')
   sidebar.close()
 end)
 
@@ -2684,7 +2685,14 @@ end)
 ---@return number|nil Row index, or nil when the name is absent.
 ---@private
 local function sound_row(bufnr, name)
-  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  -- Prefer a network map row when a category folder shares the same name.
+  for index, line in ipairs(lines) do
+    if line:find(name, 1, true) and line:find('https://', 1, true) then
+      return index
+    end
+  end
+  for index, line in ipairs(lines) do
     if line:find(name, 1, true) then
       return index
     end
@@ -2870,15 +2878,34 @@ test.run('<CR> on a network sample map opens only a float beside the sidebar', f
   test.ok(buffer_by_name('strdl://sidebar/sound/map') ~= nil, 'map float replaces the synth float')
 
   press_sound(winid, bufnr, 'sine')
-  test.eq(vim.api.nvim_get_current_win(), code, 'synth snippets still open in the code window')
-  local scratch = buffer_by_name('strdl://sidebar/sound')
-  test.ok(scratch ~= nil, 'synth snippet buffer exists')
-  local synth_lines = vim.api.nvim_buf_get_lines(scratch, 0, -1, false)
-  test.eq(contains(synth_lines, 'note("<c4 e4 g4 e4>").s("sine")'), true,
-    'a synth row inserts a playable pattern')
+  test.eq(vim.api.nvim_get_current_win(), winid,
+    'Enter keeps focus in the sidebar for a sound preview')
+  test.eq(vim.api.nvim_win_get_buf(code), code_buf, 'the code window is untouched')
+  test.eq(buffer_by_name('strdl://sidebar/sound'), nil,
+    'no scratch Strudel buffer replaces the code buffer')
+  local synth_float = buffer_by_name('strdl://sidebar/sound/synth')
+  test.ok(synth_float ~= nil, 'Enter opens the small synth preview float')
+  local preview_text = table.concat(vim.api.nvim_buf_get_lines(synth_float,
+    0, -1, false), '\n')
+  test.ok(preview_text:find('## Example', 1, true)
+    and preview_text:find('s("sine")', 1, true),
+    'the preview float shows the playable example')
   test.eq(vim.api.nvim_win_get_buf(winid), bufnr, 'the sidebar survives a sound selection')
 
-  vim.api.nvim_buf_delete(scratch, { force = true })
+  local synth_row = sound_row(bufnr, 'sine')
+  vim.api.nvim_win_set_cursor(winid, { synth_row, 0 })
+  vim.api.nvim_set_current_win(code)
+  vim.bo[code_buf].modifiable = true
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, {})
+  vim.api.nvim_win_set_cursor(code, { 1, 0 })
+  vim.api.nvim_set_current_win(winid)
+  sidebar_keymap(bufnr)['i']()
+  test.eq(vim.api.nvim_get_current_win(), code,
+    'i inserts at the code cursor like Reference examples')
+  test.eq(contains(vim.api.nvim_buf_get_lines(code_buf, 0, -1, false),
+    'note("<c4 e4 g4 e4>").s("sine")'), true,
+    'i inserts the sound snippet into the code buffer')
+
   sidebar.close()
   sidebar.shutdown()
   reference.setup({ path = fixture })
@@ -7842,15 +7869,52 @@ test.run('sounds voice folders fold, filter and obey map gating', function()
   test.eq(sidebar.toggle_node('sounds/dough-piano'), true,
     'folder expands via toggle_node')
   lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  test.ok(contains(lines, '    piano'), 'expanded folder lists its voice handle')
+  local folder_line, piano_row, piano_line
+  for index, line in ipairs(lines) do
+    if line:find('dough-piano', 1, true) and not line:find('https', 1, true) then
+      folder_line = folder_line or line
+    end
+    if line:match('^%s+%S+%s+piano$') then
+      piano_row = index - 1
+      piano_line = line
+    end
+  end
+  test.ok(folder_line ~= nil, 'category folder row renders with an icon')
+  test.ok(folder_line:match('[%+]') ~= nil or folder_line:match('[\128-\255]') ~= nil,
+    'category folder shows a folder glyph')
+  test.ok(piano_line ~= nil, 'expanded folder lists its voice handle')
+  local category_col = vim.fn.strdisplaywidth(
+    folder_line:match('^(.-)dough%-piano'))
+  local voice_col = vim.fn.strdisplaywidth(piano_line:match('^(.-)piano'))
+  test.ok(voice_col > 4, 'voice sub-items are indented deeper than legacy rows')
+  test.eq(voice_col, category_col + 2,
+    'voice sub-items sit two cells deeper than the category label')
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, -1,
+    { piano_row, 0 }, { piano_row, -1 }, { details = true })
+  local voice_hl, folder_hl
+  for _, mark in ipairs(marks) do
+    local hl = mark[4] and mark[4].hl_group
+    if hl == 'StrdlSidebarVoice' then voice_hl = true end
+    if hl == 'StrdlSidebarFolder' then folder_hl = true end
+  end
+  test.eq(voice_hl, true, 'voice sub-item has its own theme-linked highlight')
+  test.eq(folder_hl, nil, 'voice sub-item does not share the folder highlight')
   test.eq(sidebar.toggle_node('sounds/dough-piano'), false,
     'folder collapses via toggle_node')
   test.eq(sidebar.toggle_node('sounds/dough-piano'), true,
     'folder expands again')
   sidebar.refresh()
   lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  test.ok(contains(lines, '    piano'),
+  test.ok(contains(lines, piano_line),
     'fold state survives refresh')
+
+  local custom_at, maps_at
+  for index, line in ipairs(lines) do
+    if line:find('Custom Sample Maps', 1, true) then custom_at = index end
+    if line:find('Network Sample Maps', 1, true) then maps_at = index end
+  end
+  test.ok(custom_at ~= nil and maps_at ~= nil and maps_at > custom_at,
+    'network sample maps appear at the bottom of the Sounds column')
 
   sidebar.filter('AJKPercusyn')
   lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
@@ -7868,6 +7932,703 @@ test.run('sounds voice folders fold, filter and obey map gating', function()
   test.ok(joined:find('soundfont', 1, true) ~= nil,
     'offline voice groups remain')
   config.setup({ config_version = 1 })
+  sidebar.shutdown()
+end)
+
+--- Return part of the Sounds column following a section heading.
+---
+---@param lines string[] Rendered sidebar lines.
+---@param heading string Heading text without the `## ` prefix.
+---@return string[] Lines below the heading up to the next section heading.
+---@private
+local function section_lines(lines, heading)
+  local start, finish
+  for index, line in ipairs(lines) do
+    if line == '## ' .. heading then
+      start = index + 1
+    elseif start and line:match('^## ') then
+      finish = index - 1
+      break
+    end
+  end
+  local out = {}
+  for index = start or 1, finish or #lines do
+    out[#out + 1] = lines[index]
+  end
+  return out
+end
+
+test.run('voice rows show a compact Strudel-highlighted example in the hover float', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/uzu-drumkit'), true,
+    'small drum category expands flat')
+  local row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if line:match('^%s+%S+%s+bd%s') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'bd handle row renders')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 6 })
+  with_code_capture(function()
+    test.eq(sidebar.hover(), true, 'K/hover opens a float for the voice handle')
+  end)
+  local detail, detail_buf, example_row
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_valid(buf) then
+      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      if lines[1] and lines[1]:find('# bd', 1, true) then
+        detail = table.concat(lines, '\n')
+        detail_buf = buf
+        for index, line in ipairs(lines) do
+          if line:find('s("bd")', 1, true) then
+            example_row = index
+          end
+        end
+      end
+    end
+  end
+  test.ok(detail ~= nil, 'a compact voice float is present')
+  test.ok(detail:find('## Example', 1, true) and detail:find('s("bd")', 1, true),
+    'highlighted example snippet is shown')
+  test.ok(detail:find('uzu', 1, true),
+    'sourced category context is shown')
+  test.eq(detail:find('License note:', 1, true), nil,
+    'provenance footer is omitted')
+  local marks = code_marks_at(detail_buf, example_row - 1)
+  test.ok(#marks >= 1, 'example line receives a Strudel capture')
+  test.eq(marks[1][4].hl_group, '@string',
+    'capture uses the Strudel query group')
+  sidebar.shutdown()
+end)
+
+test.run('large voice categories nest derived machine-family subfolders', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines'), true,
+    'large drum category expands')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('AkaiXR10  (16)', 1, true),
+    'derived machine family folder renders with a count')
+  local family_row, family_hls, category_hls
+  for index, line in ipairs(lines) do
+    if line:find('AkaiXR10  (16)', 1, true) and not family_row then
+      family_row = index - 1
+      for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1,
+        { family_row, 0 }, { family_row, -1 }, { details = true })) do
+        family_hls = family_hls or {}
+        family_hls[mark[4] and mark[4].hl_group] = true
+      end
+    end
+    if line:find('dough-tidal-drum-machines', 1, true) and not line:find('https', 1, true)
+      and not category_hls then
+      for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1,
+        { index - 1, 0 }, { index - 1, -1 }, { details = true })) do
+        category_hls = category_hls or {}
+        category_hls[mark[4] and mark[4].hl_group] = true
+      end
+    end
+  end
+  test.eq(family_hls and family_hls.StrdlSidebarFamily, true,
+    'family subfolder uses its own theme-linked highlight')
+  test.eq(family_hls and family_hls.StrdlSidebarFolder, nil,
+    'family subfolder does not share the main folder highlight')
+  test.eq(category_hls and category_hls.StrdlSidebarFolder, true,
+    'main category folder keeps the folder highlight')
+  test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines/AkaiXR10'), true,
+    'family subfolder expands via toggle_node')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local handle_row
+  for _, line in ipairs(lines) do
+    if line:find('AkaiXR10_bd', 1, true) then
+      handle_row = line
+      break
+    end
+  end
+  test.ok(handle_row ~= nil, 'family subfolder lists its member handles')
+  test.eq(sidebar.toggle_node('sounds/dough-piano'), true,
+    'flat one-handle category expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local subfolder_row, flat_col, sub_col
+  for _, line in ipairs(lines) do
+    if line:match('^%s+%S+%s+piano$') then
+      flat_col = vim.fn.strdisplaywidth(line:match('^(.-)piano'))
+    end
+    if line:find('AkaiXR10  (16)', 1, true) and not subfolder_row then
+      subfolder_row = line
+    end
+  end
+  test.ok(flat_col ~= nil, 'flat voice handle row renders at the category child level')
+  test.ok(subfolder_row ~= nil, 'family subfolder row renders')
+  sub_col = #subfolder_row:match('^(%s*)')
+  test.eq(sub_col, 4, 'family subfolder fold starts two cells below the main fold')
+  test.eq(flat_col, 8, 'flat handles sit two cells deeper than the category label')
+  local handle_name_col = vim.fn.strdisplaywidth(
+    handle_row:match('^(.-)AkaiXR10_bd'))
+  test.eq(handle_name_col, flat_col,
+    'family member handles align with flat category handles')
+  test.ok(handle_name_col > sub_col,
+    'family member handles sit one level deeper than the subfolder fold')
+  sidebar.refresh()
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.ok(contains(lines, handle_row), 'subfolder fold survives refresh')
+  test.eq(sidebar.toggle_node('sounds/soundfont'), true,
+    'soundfont category expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local font_lines = table.concat(section_lines(lines, 'Voice Categories'), '\n')
+  test.eq(font_lines:find('gm  (125)', 1, true), nil,
+    'uniform gm_* category stays flat instead of nesting one folder')
+  sidebar.shutdown()
+end)
+
+--- Count the largest number of extmarks carrying one highlight on any row.
+---
+---@param bufnr bufnr Sidebar buffer.
+---@param hl string Highlight group name.
+---@return integer Maximum extmark count on a single row.
+---@private
+local function max_row_highlights(bufnr, hl)
+  local total = vim.api.nvim_buf_line_count(bufnr)
+  local largest = 0
+  for row = 0, total - 1 do
+    local count = 0
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1,
+      { row, 0 }, { row, -1 }, { details = true })) do
+      if mark[4] and mark[4].hl_group == hl then
+        count = count + 1
+      end
+    end
+    largest = math.max(largest, count)
+  end
+  return largest
+end
+
+test.run('sounds folders and handles pack into one to four width-driven columns', function()
+  for _, case in ipairs({ { 36, 1 }, { 52, 2 }, { 76, 3 }, { 98, 4 } }) do
+    config.setup({ config_version = 1 })
+    sidebar.shutdown()
+    sidebar.setup({ enable = true, width = case[1], default_section = 'sounds' })
+    local winid = sidebar.open()
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines'), true,
+      'drum categories expand at width ' .. case[1])
+    -- Family rows reserve two extra display cells, so one fewer column fits.
+    local family_cols = case[2]
+    -- Each family cell paints both its folder icon and its label.
+    test.eq(max_row_highlights(bufnr, 'StrdlSidebarFamily'), family_cols * 2,
+      'family folders pack into ' .. family_cols .. ' column(s) at width ' .. case[1])
+    test.eq(sidebar.expand_node('sounds/dough-tidal-drum-machines/AJKPercusyn'),
+      true, 'a family subfolder expands at width ' .. case[1])
+    test.ok(max_row_highlights(bufnr, 'StrdlSidebarVoice') >= 2,
+      'expanded family handles render in their own column at width ' .. case[1])
+  end
+  sidebar.shutdown()
+end)
+
+test.run('sound snippet previews stay in a small float like references', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  local code = vim.api.nvim_get_current_win()
+  local code_buf = vim.api.nvim_win_get_buf(code)
+  sidebar.setup({ enable = true, width = 60, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/uzu-drumkit'), true,
+    'drum category expands')
+  local row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if line:match('^%s+%S+%s+bd%s') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'bd handle row renders')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 6 })
+
+  test.eq(sidebar.preview(), true, 'p/P opens a small preview float for voices')
+  test.eq(vim.api.nvim_get_current_win(), winid,
+    'p/P does not steal focus from the sidebar')
+  test.eq(vim.api.nvim_win_get_buf(code), code_buf,
+    'p/P leaves the code buffer untouched')
+  test.eq(buffer_by_name('strdl://sidebar/sound'), nil,
+    'no scratch Strudel buffer replaces the code buffer')
+  local preview_text = ''
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_valid(buf) then
+      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      if lines[1] and lines[1]:find('# bd', 1, true)
+        and #lines > 5 and lines[1] ~= vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)[1] then
+        preview_text = table.concat(lines, '\n')
+      end
+    end
+  end
+  test.ok(preview_text:find('s("bd")', 1, true),
+    'preview float shows the copyable sound snippet')
+  test.eq(sidebar.preview(), false, 'p/P toggles the same preview closed')
+
+  vim.api.nvim_set_current_win(winid)
+  sidebar_keymap(bufnr)['<CR>']()
+  test.eq(vim.api.nvim_get_current_win(), winid,
+    'Enter keeps focus in the sidebar')
+  test.eq(vim.api.nvim_win_get_buf(code), code_buf,
+    'Enter leaves the code window untouched')
+  test.eq(buffer_by_name('strdl://sidebar/sound/voice') ~= nil, true,
+    'Enter opens the small copyable voice float')
+
+  vim.bo[code_buf].modifiable = true
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, {})
+  vim.api.nvim_win_set_cursor(code, { 1, 0 })
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 6 })
+  sidebar_keymap(bufnr)['i']()
+  test.eq(vim.api.nvim_get_current_win(), code,
+    'i focuses the code window like Reference insert')
+  test.eq(contains(vim.api.nvim_buf_get_lines(code_buf, 0, -1, false),
+    's("bd")'), true, 'i inserts the sound snippet')
+  sidebar.shutdown()
+end)
+
+test.run('vertical navigation handles multi-column sounds folder icons', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines'), true,
+    'large category expands into packed family rows')
+  local first_family
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if line:find('AJKPercusyn  (4)', 1, true) then
+      first_family = index
+      break
+    end
+  end
+  test.ok(first_family ~= nil, 'packed family row renders')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { first_family - 1, 0 })
+  local map = sidebar_keymap(bufnr)
+  map['j']()
+  local cursor = vim.api.nvim_win_get_cursor(winid)
+  test.eq(cursor[1], first_family, 'j lands on the packed family row')
+  test.ok(cursor[2] >= 4, 'cursor sits past the first folder fold')
+  map['j']()
+  map['k']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], first_family,
+    'k returns to the packed family row without error')
+  sidebar.shutdown()
+end)
+
+--- Return the first open hover or preview float containing `# <heading>`.
+---
+---@param heading string Heading text to look for.
+---@return string|nil Joined buffer lines, or nil when absent.
+---@private
+local function float_text(heading)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_valid(buf) then
+      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      if lines[1] and lines[1]:find('# ' .. heading, 1, true) then
+        local text = (table.concat(lines, ' '):gsub('%s+', ' '))
+        vim.api.nvim_buf_delete(buf, { force = true })
+        return text
+      end
+    end
+  end
+  return nil
+end
+
+test.run('family folders and their handles share the same instrument context hover', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines'), true,
+    'drum category expands')
+  test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines/AkaiXR10'), true,
+    'AkaiXR10 family expands')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local family_row, family_col, handle_row
+  for index, line in ipairs(lines) do
+    local start = line:find('AkaiXR10  (16)', 1, true)
+    if start then
+      family_row = index
+      family_col = start - 1
+    end
+    if line:find('AkaiXR10_bd', 1, true) then
+      handle_row = handle_row or index
+    end
+  end
+  test.ok(family_row ~= nil and handle_row ~= nil,
+    'family folder and inner handle rows render')
+  local context = '1990 XR10'
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { family_row, family_col })
+  test.eq(sidebar.hover(), true, 'K on a family folder opens a context float')
+  local folder_hover = float_text('AkaiXR10')
+  test.ok(folder_hover ~= nil, 'family context float is present')
+  test.ok(folder_hover:find(context, 1, true)
+    and folder_hover:find('16-bit PCM', 1, true),
+    'folder hover shows the cited historical description')
+  test.eq(folder_hover:find('Instrument family', 1, true), nil,
+    'generic fallback description is omitted when a cited note exists')
+  test.ok(folder_hover:find('Voices:', 1, true),
+    'folder hover lists derived voice roles')
+  test.ok(folder_hover:find('## Example', 1, true)
+    and folder_hover:find('s("AkaiXR10_bd")', 1, true),
+    'folder hover ends at the Strudel example')
+  test.eq(folder_hover:find('License note:', 1, true), nil,
+    'folder hover omits the provenance footer')
+
+  vim.api.nvim_win_set_cursor(winid, { handle_row, 6 })
+  test.eq(sidebar.hover_cursor(), true,
+    'cursor hover on an inner handle opens the same context')
+  local handle_hover = float_text('AkaiXR10')
+  test.ok(handle_hover ~= nil, 'handle context float is present')
+  test.ok(handle_hover:find(context, 1, true)
+    and handle_hover:find('16-bit PCM', 1, true),
+    'inner handle shows the same historical description')
+  test.ok(handle_hover:find('s("AkaiXR10_bd")', 1, true),
+    'inner handle adds its own copyable call')
+  test.eq(sidebar.preview(), true,
+    'p/P previews the family context on a handle row')
+  sidebar.shutdown()
+end)
+
+test.run('category and family notes appear in Sounds hovers', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/dough-vcsl'), true,
+    'VCSL category expands')
+  test.eq(sidebar.toggle_node('sounds/dough-vcsl/recorder'), true,
+    'recorder family expands')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local family_row, family_col, handle_row
+  for index, line in ipairs(lines) do
+    local start = line:find('recorder  (11)', 1, true)
+    if start then
+      family_row = index
+      family_col = start - 1
+    end
+    if line:match('^%s+%S+%s+recorder_') then
+      handle_row = handle_row or index
+    end
+  end
+  test.ok(family_row ~= nil and handle_row ~= nil,
+    'VCSL family and handle rows render')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { family_row, family_col })
+  test.eq(sidebar.hover(), true, 'VCSL family hover opens')
+  local folder_hover = float_text('recorder')
+  test.ok(folder_hover ~= nil and folder_hover:find('Fipple flute', 1, true),
+    'VCSL family hover shows the sourced instrument history')
+  test.eq(float_text('recorder'), nil, 'float buffer cleaned between checks')
+
+  vim.api.nvim_win_set_cursor(winid, { handle_row, 6 })
+  test.eq(sidebar.hover_cursor(), true, 'VCSL handle hover opens')
+  local handle_hover = float_text('recorder')
+  test.ok(handle_hover ~= nil and handle_hover:find('Fipple flute', 1, true),
+    'VCSL handle shares the same instrument history')
+  test.eq(float_text('recorder'), nil, 'float buffer cleaned between checks')
+
+  test.eq(sidebar.toggle_node('sounds/soundfont'), true,
+    'General MIDI category expands')
+  test.eq(sidebar.toggle_node('sounds/soundfont/Organ'), true,
+    'GM Organ family expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local gm_row, gm_col
+  for index, line in ipairs(lines) do
+    local start = line:find('gm_accordion', 1, true)
+    if start then
+      gm_row = index
+      gm_col = start - 1
+      break
+    end
+  end
+  test.ok(gm_row ~= nil, 'gm_accordion row renders beneath its GM family')
+  vim.api.nvim_win_set_cursor(winid, { gm_row, gm_col })
+  test.eq(sidebar.hover(), true, 'GM handle hover opens')
+  local gm_hover = float_text('gm_accordion')
+  test.ok(gm_hover ~= nil and gm_hover:find('General MIDI', 1, true)
+    and gm_hover:find('22', 1, true),
+    'GM handle shows its sourced program and family')
+  test.eq(gm_hover:find('Offline name-only voice handle', 1, true), nil,
+    'generic fallback is omitted when a sourced note exists')
+  sidebar.shutdown()
+end)
+
+test.run('Sounds columns step one folder or instrument per arrow press', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines'), true,
+    'large category expands into four packed columns')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local family_row
+  for index, line in ipairs(lines) do
+    if line:find('AJKPercusyn  (4)', 1, true) then
+      family_row = index
+      break
+    end
+  end
+  test.ok(family_row ~= nil, 'first packed family row renders')
+  local map = sidebar_keymap(bufnr)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { family_row, 4 })
+  map['l']()
+  local second_col = vim.api.nvim_win_get_cursor(winid)[2]
+  test.ok(second_col > 20,
+    'one l press jumps a full family column, not one character')
+  test.eq(sidebar.hover_cursor(), true, 'hover follows the selected column')
+  local family_hover = float_text('AkaiLinn')
+  test.ok(family_hover ~= nil and family_hover:find('(13 handles)', 1, true),
+    'cursor hover describes the newly selected instrument family')
+  test.eq(float_text('AkaiLinn'), nil, 'float cleaned between checks')
+  map['l']()
+  local third_col = vim.api.nvim_win_get_cursor(winid)[2]
+  test.ok(third_col > second_col,
+    'a second l press jumps to the third family column')
+  test.eq(sidebar.hover_cursor(), true, 'hover follows the third column')
+  local verified_hover = float_text('AkaiMPC60')
+  test.ok(verified_hover ~= nil and verified_hover:find('1988 MPC60', 1, true),
+    'third column shows its cited instrument history')
+  test.eq(float_text('AkaiMPC60'), nil, 'float cleaned between checks')
+  map['h']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[2], second_col,
+    'h steps back one family column')
+
+  test.eq(sidebar.toggle_node('sounds/dough-tidal-drum-machines/AkaiLinn'), true,
+    'selected family expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local handle_row
+  for index, line in ipairs(lines) do
+    if line:find('AkaiLinn_bd', 1, true) then
+      handle_row = index
+      break
+    end
+  end
+  test.ok(handle_row ~= nil, 'family handle row renders beneath its folder')
+  local handle_col
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1,
+    { handle_row - 1, 0 }, { handle_row - 1, -1 }, { details = true })) do
+    if mark[4] and mark[4].hl_group == 'StrdlSidebarVoice'
+      and type(mark[4].end_col) == 'number' and mark[4].end_col - mark[3] > 5 then
+      handle_col = mark[3]
+      break
+    end
+  end
+  test.ok(handle_col ~= nil, 'family member handle carries a full-word highlight')
+  vim.api.nvim_win_set_cursor(winid, { handle_row, handle_col })
+  map['l']()
+  test.ok(vim.api.nvim_win_get_cursor(winid)[2] > handle_col,
+    'l steps to the next handle column in the packed block')
+  test.eq(sidebar.hover_cursor(), true, 'handle hover resolves its own column')
+  local handle_hover = float_text('AkaiLinn')
+  test.ok(handle_hover ~= nil, 'handle hover shows the family context')
+  sidebar.shutdown()
+end)
+
+test.run('voice handles use the md-waveform Nerd Font glyph with ASCII fallback', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 36, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.toggle_node('sounds/uzu-drumkit'), true,
+    'drum category expands')
+  local voice_row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if line:match('^%s+%S+%s+bd%s*$') then
+      voice_row = index
+      break
+    end
+  end
+  test.ok(voice_row ~= nil, 'bd voice row renders')
+  local line = vim.api.nvim_buf_get_lines(bufnr, voice_row - 1, voice_row, false)[1]
+  test.ok(line:find('    󱑽 bd', 1, true),
+    'voice handle shows the md-waveform Nerd Font glyph')
+  local icons = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1,
+    { voice_row - 1, 0 }, { voice_row - 1, -1 }, { details = true })) do
+    icons[mark[4] and mark[4].hl_group] = true
+  end
+  test.eq(icons.StrdlSidebarVoice, true,
+    'sample icon shares the voice handle highlight')
+  config.setup({ config_version = 1,
+    reference = { sidebar = { icons = false } } })
+  sidebar.setup({ enable = true, width = 36, default_section = 'sounds',
+    icons = false })
+  winid = sidebar.open()
+  bufnr = vim.api.nvim_win_get_buf(winid)
+  sidebar.toggle_node('sounds/uzu-drumkit')
+  local ascii_row
+  for index, row_line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if row_line:match('^%s+%*%s+bd%s*$') then
+      ascii_row = index
+      break
+    end
+  end
+  test.ok(ascii_row ~= nil,
+    'icons=false falls back to the ASCII sample glyph')
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+end)
+
+test.run('voice name highlight spans the whole handle after a multibyte icon', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.expand_node('sounds/soundfont'), true,
+    'General MIDI category expands')
+  test.eq(sidebar.expand_node('sounds/soundfont/Bass'), true,
+    'GM Bass family expands')
+  local longest
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1,
+    { 0, 0 }, { -1, -1 }, { details = true })) do
+    local detail = mark[4] or {}
+    if detail.hl_group == 'StrdlSidebarVoice'
+      and type(detail.end_col) == 'number'
+      and detail.end_col - mark[3] > 10 then
+      longest = { row = mark[2], col = mark[3], end_col = detail.end_col }
+      break
+    end
+  end
+  test.ok(longest ~= nil, 'a long voice name highlight exists')
+  local line = vim.api.nvim_buf_get_lines(bufnr,
+    longest.row, longest.row + 1, false)[1]
+  local word = line:sub(longest.col + 1, longest.end_col)
+  local after = line:sub(longest.end_col + 1, longest.end_col + 1)
+  test.ok(word:match('^[%w_]+$') ~= nil and #word > 10,
+    'voice highlight covers the full handle word')
+  test.ok(after == '' or after:match('[^%w_]') ~= nil,
+    'voice highlight ends at the word boundary')
+  sidebar.shutdown()
+end)
+
+test.run('expanded families pack handles across available columns in their own block', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  sidebar.expand_node('sounds/dough-tidal-drum-machines')
+  sidebar.expand_node('sounds/dough-tidal-drum-machines/AJKPercusyn')
+  sidebar.expand_node('sounds/dough-tidal-drum-machines/AkaiLinn')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local first_folder, second_folder
+  for index, line in ipairs(lines) do
+    if line:find('AJKPercusyn  (4)', 1, true) and not first_folder then
+      first_folder = index
+    elseif line:find('AkaiLinn  (13)', 1, true) and not second_folder then
+      second_folder = index
+    end
+  end
+  test.ok(first_folder ~= nil and second_folder ~= nil and second_folder > first_folder,
+    'both expanded families render their folder rows')
+  local first_block = table.concat(
+    vim.list_slice(lines, first_folder + 1, second_folder - 1), '\n')
+  local second_block = table.concat(
+    vim.list_slice(lines, second_folder + 1, #lines), '\n')
+  test.ok(first_block:find('AJKPercusyn_bd', 1, true)
+    and first_block:find('AJKPercusyn_cb', 1, true)
+    and first_block:find('AJKPercusyn_ht', 1, true),
+    'first family packs multiple handles across available columns')
+  test.eq(first_block:find('AkaiLinn_bd', 1, true), nil,
+    'first family block does not merge sibling handles')
+  test.ok(second_block:find('AkaiLinn_bd', 1, true)
+    and second_block:find('AkaiLinn_cb', 1, true),
+    'second family packs its own handles in its own block')
+  local first_col = vim.fn.strdisplaywidth(
+    lines[first_folder + 1]:match('^(.-)AJKPercusyn_bd'))
+  test.eq(first_col, 8,
+    'first member sits two cells deeper than its folder fold')
+  sidebar.shutdown()
+end)
+
+test.run('soundfont and bank aliases get collapsible subfolders without overflow', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(sidebar.expand_node('sounds/soundfont'), true,
+    'General MIDI category expands')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local gm_text = table.concat(lines, '\n')
+  test.ok(gm_text:find('Brass  (8)', 1, true)
+    and gm_text:find('Piano  (5)', 1, true),
+    'GM program family folders render')
+  test.eq(gm_text:find('%+ %d+ more', 1, true), nil,
+    'soundfont no longer shows an uncollapsible overflow row')
+  test.eq(sidebar.expand_node('sounds/soundfont/Bass'), true,
+    'GM Bass family expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local bass_handles = 0
+  for _, line in ipairs(lines) do
+    bass_handles = bass_handles + select(2, line:gsub('󱑽 gm_', ''))
+  end
+  test.eq(bass_handles, 8, 'all eight Bass sounds render without a +2 more row')
+  test.eq(table.concat(lines, '\n'):find('%+ %d+ more', 1, true), nil,
+    'Bass has no uncollapsible overflow note')
+  test.eq(sidebar.expand_node('sounds/soundfont/Brass'), true,
+    'GM Brass family expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local gm_row
+  for index, line in ipairs(lines) do
+    if line:find('gm_trumpet', 1, true) then
+      gm_row = index
+      break
+    end
+  end
+  test.ok(gm_row ~= nil, 'GM Brass handle renders beneath its family')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { gm_row, 12 })
+  test.eq(sidebar.hover(), true, 'GM handle hover opens')
+  test.ok(float_text('gm_trumpet') ~= nil, 'GM handle context float opens')
+  test.eq(float_text('gm_trumpet'), nil, 'float cleaned')
+  test.eq(sidebar.expand_node('sounds/todepond-bank-aliases'), true,
+    'bank aliases category expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local alias_text = table.concat(lines, '\n')
+  test.ok(alias_text:find('Roland  (21)', 1, true)
+    and alias_text:find('Akai  (3)', 1, true),
+    'bank aliases group by manufacturer folder')
+  test.eq(alias_text:find('%+ %d+ more', 1, true), nil,
+    'bank aliases no longer show an overflow row')
+  test.eq(sidebar.expand_node('sounds/todepond-bank-aliases/Roland'), true,
+    'Roland alias folder expands')
+  lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local alias_hit, tr808_hit
+  for _, line in ipairs(lines) do
+    if line:find('󱑽 Roland', 1, true) then
+      alias_hit = true
+    end
+    if line:find('RolandTR808', 1, true) then
+      tr808_hit = true
+    end
+  end
+  test.eq(alias_hit, true, 'Roland aliases render beneath their maker folder')
+  test.eq(tr808_hit, true, 'all 21 Roland aliases are reachable without overflow')
+  test.eq(table.concat(lines, '\n'):find('%+ %d+ more', 1, true), nil,
+    'no uncollapsible overflow row remains in these categories')
   sidebar.shutdown()
 end)
 

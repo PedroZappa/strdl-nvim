@@ -92,27 +92,11 @@ Opened 2026-12-28 from a cross-project status review of the Strudel
 ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 `v1.8.0` follow-ups are Done and listed under Completed records.
 
-#### R-146 — Server release pin coordination (P2, Proposed)
-
-- **Problem:** This plugin pins `strudel-lsp-server@1.9.4` (ADR-0085), which
-  upgraded the bundled grammar to `tree-sitter-strudel@3.0.2` and formatter to
-  `strudel-formatter@0.3.1`. Server `main` may carry further A-1 narrow
-  formatting edits (ADR-196), A-2/A-5 hardening and CI, and issue #3's
-  Kabelsalat `S` fact (ADR-201); verify which are included in `1.9.4` before
-  treating any as unreleased.
-- **Outcome:** a pin-bump decision only after a separate server release
-  authorization, plus verification of narrow `TextEdit` cursor/undo behaviour
-  and `S` hover/completion in this client.
-- **Exit criteria:**
-  - [ ] **Operator:** Approve a future server release and the resulting pin
-        bump here.
-  - [ ] **Agent:** Exercise formatting and `K(...)` diagnostics after the bump.
-
 #### R-149 — Bounded visual presets: Hydra and draw widgets (P2, Proposed)
 
 - **Problem:** Only song structures and global mixer buses have bounded,
   vetted, insertable presets. Hydra and draw visuals remain hand-written
-  snippets (`23`–`30`, `16`–`22`) with hardcoded parameters, no named slots,
+  snippets (`23`–`30`, `16` –`22`) with hardcoded parameters, no named slots,
   no instrument linkage, and no shared validation, picker or real-engine check.
 - **Outcome:** One bounded preset-registry convention (`id`, `title`, `tags`,
   named slots with musical domains, generator, validator, live preview) plus
@@ -174,7 +158,7 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 - **Outcome:** Reuse the R-149 registry convention to promote three bounded
   families:
   1. **Rhythm / groove** — `layer_patterns.drums` out of `STYLE_PRESETS`
-     plus the beats in snippets `01`/`04`/`05`, shared by the song wizard,
+     plus the beats in snippets `01` /`04`/`05`, shared by the song wizard,
      effects wizard and snippet picker.
   2. **Harmony / progression** — `PROGRESSIONS` and `STYLE_PROGRESSIONS`
      into a key-aware catalogue driving `chord_progression`,
@@ -223,12 +207,18 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
   it has no collapsible folders like Reference and no way to swap a voice
   handle in place. R-150 explicitly leaves sample banks out of scope.
 - **Outcome:** Two surfaces over one offline, name-only voice catalogue:
-  1. **Fuzzy voice picker** — `:StrdlVoices [filter]` / `strdl.voices(opts)`
-     over the shared `telescope.pick` + `vim.ui.select` fallback contract,
-     filtering by handle name, category and source. Actions: `insert`
-     (`s("<voice>")` at the code cursor), `swap` (replace the quoted handle
-     under the cursor, preserving quote style and trailing chain) and
-     `preview_only`. No evaluation and no audio grant; browsing never fetches.
+  1. **Fuzzy voice picker** — `:StrdlVoices [insert|swap|preview] [filter]` /
+     `strdl.voices(opts)` in the built-in rounded fuzzy float from
+     `strdl.scaffold_picker` (same two-float prompt and preview layout as
+     `:StrdlScaffoldWizard`), filtering by handle name, category and origin.
+     The default action follows the cursor (`swap` inside a quoted
+     `s`/`sound` literal, `insert` otherwise), a reserved leading command
+     keyword or `opts.action` overrides it, and `<Tab>` cycles actions inside
+     the float. Actions: `insert` (`s("<voice>")` at the code cursor),
+     `swap` (replace the quoted handle under the cursor, preserving quote
+     style and trailing chain) and `preview_only` (show the resulting line
+     without editing). No Telescope or `vim.ui.select` fallback, no
+     evaluation and no audio grant; browsing never fetches.
   2. **Sounds folders** — collapsible category folders reusing the Reference
      tab's `state.expanded` / `node_at` / `o` / `<CR>` / mouse / `/` filter
      mechanics, named after the registered map sources plus offline voice
@@ -271,8 +261,27 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
         source checks in `real_telescope.lua`, fallback parity spec, and SV005
         mouse-toggle and hover/`K` steps; real Telescope execution remains
         unverified locally without `telescope.nvim`.
-  - [ ] **Operator:** Walk the opt-in wizard and record final verdicts under
-        `tests/fixtures/`.
+  - [x] **Agent:** Amend ADR-0103 and `:StrdlVoices` to the built-in rounded
+        fuzzy float picker (2027-01-01); deterministic specs prove the float
+        layout, preview, action prompt and absence of `vim.ui.select`;
+        update `doc/strdl.txt`, `docs/USER_MANUAL.md`, `docs/VOICES_MANUAL.md`
+        and `tests/integration/real_telescope.lua`. Add cursor-derived default
+        action, `[insert|swap|preview] [filter]` command parsing, `<Tab>`
+        action cycling, `prompt_action` escape hatch and `preview_only`
+        result line, with deterministic specs. Seeded the swap prompt with
+        the current handle's source-derived category after the SV003 operator
+        failure (2027-01-01), with a regression spec. Added `M.swap_refusal`
+        early rejection (WARN before any picker opens) after the SV004
+        operator failure, with a regression spec. Added full provenance in
+        the voice hover float, derived family subfolders above 60 handles, and
+        shared instrument-family context hover for folders and inner handles
+        (cited offline notes for all 10 voice categories, compact
+        Strudel-highlighted example) with deterministic specs.
+  - [x] **Operator:** Walk the opt-in wizard and record final verdicts under
+        `tests/fixtures/` (2027-01-02: SV001–SV006 all `pass` across the
+        timestamped logs in `tests/fixtures/voices-wizard/results/`; SV004
+        carries an operator note about filtered list scrolling in the fuzzy
+        float, recorded as a caveat rather than a failure).
 
 #### R-154 — Wave 1 genre preset instruments (P2, Proposed)
 
@@ -320,6 +329,9 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
         registrations proceed.
 
 ## Completed records
+
+- R-146 — Server release pin coordination (Done 2027-01-01, no pin change):
+  [`ROADMAP-2027-01-01-r146.md`](archive/ROADMAP-2027-01-01-r146.md).
 
 - R-148 — Carry slider values across mixer variant switches (Done 2026-12-31):
   [`ROADMAP-2026-12-31-r148.md`](archive/ROADMAP-2026-12-31-r148.md).

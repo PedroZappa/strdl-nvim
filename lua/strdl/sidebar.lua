@@ -56,16 +56,18 @@ local perf = require('strdl.perf')
 local events = require('strdl.events')
 local ui = require('strdl.ui')
 
-local NAME = 'strdl://sidebar'
-local FILTER_NAME = 'strdl://sidebar/filter'
+local NAMES = {
+  sidebar = 'strdl://sidebar',
+  filter = 'strdl://sidebar/filter',
+  filetype = 'strdl-sidebar',
+  filter_augroup = 'strdl_sidebar_filter',
+  augroup = 'strdl_sidebar',
+  win_augroup = 'strdl_sidebar_window',
+}
 -- The footer is drawn in a pinned overlay, so it does not depend on the
 -- user's statusline settings and does not follow the content when it scrolls.
 -- It carries the help hint; Reset Settings lives only in the Settings section.
 local FOOTER_TEXT = ' Press ? for help'
-local FILETYPE = 'strdl-sidebar'
-local FILTER_AUGROUP = 'strdl_sidebar_filter'
-local AUGROUP = 'strdl_sidebar'
-local WIN_AUGROUP = 'strdl_sidebar_window'
 local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
 local SECTIONS = { 'patterns', 'sounds', 'reference', 'settings', 'export' }
 local SECTION_SET = {}
@@ -100,7 +102,7 @@ local KEY_HELP = {
   { '<S-Tab>', 'previous section' },
   { '<', 'previous section' },
   { '>', 'next section' },
-  { '<Left>/<Right>', 'move between tabs on the top row or between reference method columns' },
+  { '<Left>/<Right>', 'move between tabs on the top row or between item columns' },
   { '<Down>/j', 'jump to the next useful row, skipping blanks and titles' },
   { '<Up>/k', 'jump to the previous useful row' },
   { '<count>j/k', 'jump that many useful rows' },
@@ -112,8 +114,8 @@ local KEY_HELP = {
   { 'i', 'insert an example or sound snippet at the code cursor' },
   { 'p/P', 'preview the file under the cursor (arrows keep moving)' },
   { 'o', 'toggle a pattern folder, voice category or reference category' },
-  { 'h', 'previous reference method column' },
-  { 'l', 'next reference method column' },
+  { 'h', 'previous reference or sounds item column' },
+  { 'l', 'next reference or sounds item column' },
   { 's/S', 'open a pattern or resource in a vertical split' },
   { 'n', 'create a new pattern file in the current folder' },
   { 'd', 'create a new pattern folder in the current folder' },
@@ -159,13 +161,17 @@ local SYNTH_INFO = {
 -- Registered by the hidden page (runtime-helper/public/index.html) under
 -- ADR-0031. Shared with the samples picker; the plugin never fetches them.
 local SAMPLE_MAPS_MODULE = require('strdl.sample_maps')
-local MAX_RECENT_EVALS = 3
-local MAX_SOUNDS = 32
-local MAX_CUSTOM_MAPS = 16
-local MAX_VOICE_FOLDERS = 11
-local MAX_VOICES_PER_FOLDER = 24
-local MAX_TREE_LINES = 80
-local MAX_PREVIEW_LINES = 60
+local LIMITS = {
+  recent_evals = 3,
+  sounds = 32,
+  custom_maps = 16,
+  voice_folders = 11,
+  voices_per_folder = 24,
+  voice_subfolders = 80,
+  tree_lines = 80,
+  preview_lines = 60,
+}
+M.MAX_VOICE_SUBFOLDERS = LIMITS.voice_subfolders
 -- Reference methods use as many columns as stay readable in the sidebar, up
 -- to four; a narrow sidebar falls back to a single column with full names.
 local METHOD_LEFT_COL = 4
@@ -175,15 +181,19 @@ local MAX_METHOD_COLS = 4
 -- The minimum is owned by config so setup validation and live resizing agree.
 local MIN_WIDTH = config.MIN_SIDEBAR_WIDTH
 local GLYPHS = {
-  dir_open = '▾', dir_closed = '▸', folder = '󰉋', file = '🌀', separator = '─',
+  dir_open = '▾', dir_closed = '▸', folder = '󰉋', file = '🌀',
+  sample = '󱑽', separator = '─',
 }
 local ASCII_GLYPHS = {
-  dir_open = '-', dir_closed = '+', folder = '[+]', file = '*', separator = '-',
+  dir_open = '-', dir_closed = '+', folder = '[+]', file = '*',
+  sample = '*', separator = '-',
 }
-local HOVER_NS = vim.api.nvim_create_namespace('strdl_sidebar_hover')
-local CODE_NS = vim.api.nvim_create_namespace('strdl_sidebar_code')
-local FIELD_NS = vim.api.nvim_create_namespace('strdl_sidebar_fields')
-local ICON_NS = vim.api.nvim_create_namespace('strdl_sidebar_icons')
+local NS = {
+  hover = vim.api.nvim_create_namespace('strdl_sidebar_hover'),
+  code = vim.api.nvim_create_namespace('strdl_sidebar_code'),
+  field = vim.api.nvim_create_namespace('strdl_sidebar_fields'),
+  icon = vim.api.nvim_create_namespace('strdl_sidebar_icons'),
+}
 local GIT_HL = { M = 'StrdlGitModified', A = 'StrdlGitAdded', ['?'] = 'StrdlGitUntracked' }
 --- Define git marker highlight groups as theme-linked defaults.
 --
@@ -264,7 +274,7 @@ local function apply_float_highlights(bufnr, lines)
       group = 'StrdlFloatHeader'
     end
     if group then
-      vim.api.nvim_buf_set_extmark(bufnr, HOVER_NS, index - 1, 0, {
+      vim.api.nvim_buf_set_extmark(bufnr, NS.hover, index - 1, 0, {
         end_col = #line, hl_group = group,
       })
     end
@@ -344,7 +354,7 @@ local function apply_example_highlights(bufnr, lines, first, last, comment_rows)
               -- A wrapped comment continuation has no `//`, so the parser can
               -- mistake it for code. Keep those rows comment-coloured instead.
               if not (comment_rows and comment_rows[row]) then
-                pcall(vim.api.nvim_buf_set_extmark, bufnr, CODE_NS, row, scol, {
+                pcall(vim.api.nvim_buf_set_extmark, bufnr, NS.code, row, scol, {
                   end_row = erow + first - 1,
                   end_col = ecol,
                   hl_group = '@' .. capture,
@@ -362,7 +372,7 @@ local function apply_example_highlights(bufnr, lines, first, last, comment_rows)
     ensure_comment_highlight()
     for row in pairs(comment_rows) do
       if row >= first - 1 and row <= last then
-        pcall(vim.api.nvim_buf_set_extmark, bufnr, CODE_NS, row, 0, {
+        pcall(vim.api.nvim_buf_set_extmark, bufnr, NS.code, row, 0, {
           end_col = #(lines[row + 1] or ''), hl_group = 'StrdlFloatComment', priority = 400,
         })
       end
@@ -431,10 +441,10 @@ local function apply_argument_highlights(bufnr, lines, first, last)
         and line:find(type_text, #indent + #key + 1, true) or nil
       if type_start then
         local key_start = #indent
-        vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, row - 1, key_start, {
+        vim.api.nvim_buf_set_extmark(bufnr, NS.field, row - 1, key_start, {
           end_col = key_start + #key, hl_group = 'StrdlFloatArgKey',
         })
-        vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, row - 1, type_start - 1, {
+        vim.api.nvim_buf_set_extmark(bufnr, NS.field, row - 1, type_start - 1, {
           end_col = type_start - 1 + #type_text, hl_group = 'StrdlFloatArgType',
         })
       end
@@ -496,7 +506,7 @@ local function apply_tag_highlights(bufnr, lines, tags)
     return
   end
   ensure_ui_highlight()
-  vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, 0, start - 1, {
+  vim.api.nvim_buf_set_extmark(bufnr, NS.field, 0, start - 1, {
     end_col = #line, hl_group = 'StrdlFloatTag', priority = 300,
   })
 end
@@ -514,10 +524,10 @@ local function apply_return_highlights(bufnr, lines)
   for index, line in ipairs(lines) do
     local value = line:match('^Returns (.+)$')
     if value then
-      vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, index - 1, 0, {
+      vim.api.nvim_buf_set_extmark(bufnr, NS.field, index - 1, 0, {
         end_col = #line - #value - 1, hl_group = 'StrdlFloatArgKey',
       })
-      vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, index - 1, #line - #value, {
+      vim.api.nvim_buf_set_extmark(bufnr, NS.field, index - 1, #line - #value, {
         end_col = #line, hl_group = 'StrdlFloatArgType',
       })
     end
@@ -563,7 +573,7 @@ local function apply_key_value_highlights(bufnr, lines, skip)
       end
       if key then
         local start = #indent
-        vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, index - 1, start, {
+        vim.api.nvim_buf_set_extmark(bufnr, NS.field, index - 1, start, {
           end_col = start + #key, hl_group = 'StrdlConsoleKey',
         })
       end
@@ -645,7 +655,7 @@ local function mark_guide_pattern(bufnr, row, line, pattern, group, capture)
     local token = capture and first or line:sub(start, finish)
     local token_start = type(token) == 'string' and line:find(token, start, true) or nil
     if token_start then
-      vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, row, token_start - 1, {
+      vim.api.nvim_buf_set_extmark(bufnr, NS.field, row, token_start - 1, {
         end_col = token_start - 1 + #token, hl_group = group,
       })
     end
@@ -679,7 +689,7 @@ local function highlight_guide(bufnr)
     end
   end
   for index = 1, title_last do
-    vim.api.nvim_buf_set_extmark(bufnr, HOVER_NS, index - 1, 0, {
+    vim.api.nvim_buf_set_extmark(bufnr, NS.hover, index - 1, 0, {
       end_col = #lines[index], hl_group = 'StrdlHoverTitle',
     })
   end
@@ -723,7 +733,7 @@ local function highlight_float_keys(bufnr, tokens)
         local before = line:sub(start - 1, start - 1)
         local after = line:sub(finish + 1, finish + 1)
         if not before:match('[%w_]') and not after:match('[%w_]') then
-          vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, index - 1, start - 1, {
+          vim.api.nvim_buf_set_extmark(bufnr, NS.field, index - 1, start - 1, {
             end_col = finish, hl_group = 'StrdlConsoleKey',
           })
         end
@@ -900,7 +910,10 @@ state = {
   file_at = {},
   sound_at = {},
   sound_meta_at = {},
+  sound_cells_at = {},
+  node_cells_at = {},
   sound_win = nil,
+  preview_sound = nil,
   git_status_root = nil,
   git_status_at = 0,
   git_status = nil,
@@ -1038,6 +1051,7 @@ local function close_preview()
   state.preview_win = nil
   state.preview_buf = nil
   state.preview_path = nil
+  state.preview_sound = nil
 end
 
 -- Optional nvim-web-devicons integration: never installed or required by the
@@ -1455,7 +1469,7 @@ function footer_ui.highlight(bufnr, lines)
     else
       group, start, finish = 'StrdlSidebarSeparator', 0, #line
     end
-    vim.api.nvim_buf_set_extmark(bufnr, ICON_NS, index - 1, start, {
+    vim.api.nvim_buf_set_extmark(bufnr, NS.icon, index - 1, start, {
       end_col = finish, hl_group = group,
     })
   end
@@ -1613,7 +1627,7 @@ local function sync_footer()
   end
   if changed then
     vim.api.nvim_buf_set_lines(state.footer_buf, 0, -1, false, lines)
-    vim.api.nvim_buf_clear_namespace(state.footer_buf, ICON_NS, 0, -1)
+    vim.api.nvim_buf_clear_namespace(state.footer_buf, NS.icon, 0, -1)
     footer_ui.highlight(state.footer_buf, lines)
   end
 end
@@ -1986,7 +2000,7 @@ end
 -- Globs `.strudel` and `.strdl` files under the workspace root and configured
 -- snippet directories, keeps only trusted readable paths, then builds and
 -- renders the tree with git and diagnostic markers. Output is bounded by
--- `MAX_TREE_LINES` and row metadata is recorded for cursor actions.
+-- `LIMITS.tree_lines` and row metadata is recorded for cursor actions.
 ---@param lines string[] Accumulator of rendered lines.
 ---@param add callback Appender used instead of writing `lines` directly.
 ---@param section callback Section-title callback.
@@ -2034,7 +2048,7 @@ local function render_patterns(lines, add, section, file_at, node_at, icon_at, m
   ---@private
   local function render_nodes(list, depth)
     for _, node in ipairs(list) do
-      if visible >= MAX_TREE_LINES then
+      if visible >= LIMITS.tree_lines then
         return
       end
       local indent = string.rep('  ', depth)
@@ -2099,12 +2113,14 @@ local function render_patterns(lines, add, section, file_at, node_at, icon_at, m
   end
 end
 
---- Render local samples, offline synths and network sample maps.
+--- Render Sounds sections: local samples, offline synths, voice categories,
+--- custom maps and network sample maps.
 --
--- Lists trusted local samples up to `MAX_SOUNDS`, the curated offline synth
--- voices and the display-only network maps, plus session-only custom maps and
--- an add-map row. Rows carry sound metadata for hover, detail and insert
--- actions. Nothing is fetched or evaluated here.
+-- Lists trusted local samples up to `LIMITS.sounds`, the curated offline synth
+-- voices, source-derived voice category folders and the display-only network
+-- maps at the bottom, plus session-only custom maps and an add-map row. Rows
+-- carry sound metadata for hover, detail and insert actions. Nothing is
+-- fetched or evaluated here.
 ---@param lines string[] Accumulator of rendered lines.
 ---@param add callback Appender used instead of writing `lines` directly.
 ---@param section callback Section-title callback.
@@ -2113,9 +2129,13 @@ end
 ---@param key_at table Row-to-key metadata map to populate.
 ---@param resource_at table Row-to-resource map to populate.
 ---@param node_at table Row-to-fold-node map to populate.
+---@param icon_at table Row-to-icon metadata map to populate.
+---@param sound_cells_at table Row-to-multi-column sound cells to populate.
+---@param node_cells_at table Row-to-multi-column folder cells to populate.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
-local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_at, resource_at, node_at)
+local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_at,
+    resource_at, node_at, icon_at, sound_cells_at, node_cells_at)
   section('Sounds')
   add('  local samples:')
   local shown = 0
@@ -2126,7 +2146,7 @@ local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_a
     entries = samples.available({}) or {}
   end
   for _, entry in ipairs(entries) do
-    if shown >= MAX_SOUNDS then
+    if shown >= LIMITS.sounds then
       break
     end
     local name = tostring(entry.name)
@@ -2151,68 +2171,269 @@ local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_a
     key_at[#lines] = { col = 4, len = #name }
   end
 
-  section('Network Sample Maps')
-  for _, map in ipairs(SAMPLE_MAPS_MODULE.network_entries()) do
-    add('    ' .. map.name .. '  ' .. first_line(map.url, 36))
-    sound_at[#lines] = map.name
-    sound_meta_at[#lines] = { kind = 'map', name = map.name, url = map.url }
-    key_at[#lines] = { col = 4, len = #map.name }
+  --- Return the display column of one packed Sounds column at an indent.
+  ---
+  ---@param offset number 1-based column index.
+  ---@param extra number Extra display cells of indentation.
+  ---@return number Display column.
+  ---@private
+  local function display_col(offset, extra)
+    return 2 + (offset - 1) * (MIN_METHOD_COL_WIDTH + METHOD_COL_GAP) + extra
   end
-  add('  registered by the hidden page (ADR-0031); not fetched by the sidebar')
+
+  --- Count packed item columns that fit at one sidebar width with an indent.
+  ---
+  ---@param extra number Extra display cells reserved on the left.
+  ---@return number Number of columns between 1 and `MAX_METHOD_COLS`.
+  ---@private
+  local function packed_cols(extra)
+    local count = 1
+    while count < MAX_METHOD_COLS
+      and display_col(count + 1, extra) + MIN_METHOD_COL_WIDTH <= state.width do
+      count = count + 1
+    end
+    return count
+  end
+
+  --- Append one packed row of segments with byte-accurate extmark metadata.
+  ---
+  --- Each segment owns a display column, an optional icon and an optional
+  --- handle or plain label. Used for flat voice rows and for aligned member
+  --- rows beneath expanded family subfolders.
+  ---@param segments table[] Segments with `display_start`, `icon`, `label`,
+  ---   and optional `entry`.
+  ---@return nil Nothing; appends to the sidebar accumulators.
+  ---@private
+  local function append_packed_segments(segments)
+    local text, cells, marks, icons = '', {}, {}, {}
+    for index, seg in ipairs(segments) do
+      local start = seg.display_start
+      text = index == 1 and string.rep(' ', start)
+        or pad_to_display(text, start)
+      local icon_byte = #text
+      if seg.icon ~= '' then
+        text = text .. seg.icon
+        text = pad_to_display(text, start + 2)
+      end
+      local label_byte = #text
+      text = text .. seg.label
+      if seg.entry then
+        local entry = seg.entry
+        local meta = {
+          kind = 'voice', name = entry.name,
+          category = entry.category, origin = entry.origin,
+          source = entry.source, network = entry.network,
+        }
+        cells[#cells + 1] = { col = icon_byte, value = entry.name, meta = meta }
+        marks[#marks + 1] = {
+          col = label_byte, len = #seg.label, hl = 'StrdlSidebarVoice',
+        }
+        icons[#icons + 1] = {
+          col = icon_byte, icon = seg.icon, hl = 'StrdlSidebarVoice',
+        }
+      end
+    end
+    add(text)
+    sound_cells_at[#lines] = cells
+    if cells[1] then
+      sound_at[#lines] = cells[1].value
+      sound_meta_at[#lines] = cells[1].meta
+    end
+    if #marks > 0 then
+      key_at[#lines] = marks
+    end
+    if #icons > 0 then
+      icon_at[#lines] = icons
+    end
+  end
+
+  --- Append voice handles across as many packed columns as fit at `extra` indent.
+  ---
+  ---@param entries table[] Ordered catalogue entries.
+  ---@param extra number Extra display cells of indentation.
+  ---@return nil Nothing; appends to the sidebar accumulators.
+  ---@private
+  local function append_leaf_rows(entries, extra)
+    local cols = packed_cols(extra)
+    local sample = glyph('sample')
+    local bounded = {}
+    for index, entry in ipairs(entries) do
+      if index > LIMITS.voices_per_folder then
+        break
+      end
+      bounded[#bounded + 1] = entry
+    end
+    for index = 1, #bounded, cols do
+      local segments = {}
+      for offset = 1, cols do
+        local entry = bounded[index + offset - 1]
+        if entry then
+          segments[#segments + 1] = {
+            display_start = display_col(offset, extra),
+            icon = sample,
+            label = truncate_display(entry.name, MIN_METHOD_COL_WIDTH - 2),
+            entry = entry,
+          }
+        end
+      end
+      append_packed_segments(segments)
+    end
+    if #entries > LIMITS.voices_per_folder then
+      add(string.rep(' ', display_col(1, extra)) .. '+ '
+        .. (#entries - LIMITS.voices_per_folder) .. ' more')
+    end
+  end
+
+  --- Append one packed row of folder nodes at one depth.
+  ---
+  ---@param nodes table[] Folder descriptors with `id`, `label` and `count`.
+  ---@param depth number Zero for main categories, one for derived families.
+  ---@param parent_id string Owning node id prefix.
+  ---@param category table Category descriptor for node metadata.
+  ---@param folder string Folder icon glyph.
+  ---@param hl string Highlight group for folder icons and labels.
+  ---@return nil Nothing; appends to the sidebar accumulators.
+  ---@private
+  local function append_folder_row(nodes, depth, parent_id, category, folder, hl)
+    local extra = depth * 2
+    local text, icons, marks, node_cells = '', {}, {}, {}
+    for offset, node in ipairs(nodes) do
+      local col = display_col(offset, extra)
+      text = offset == 1 and string.rep(' ', col)
+        or pad_to_display(text, col)
+      local sub_id = parent_id .. '/' .. node.id
+      local is_expanded = state.expanded[sub_id] == true
+        or (state.filter ~= '' and node.count > 0)
+      local fold = glyph(is_expanded and 'dir_open' or 'dir_closed')
+      local prefix = fold .. ' ' .. folder .. ' '
+      local max_width = #nodes == 1
+        and math.max(18, state.width - col - display_width(prefix) - 2)
+        or (MIN_METHOD_COL_WIDTH - display_width(prefix))
+      local label = truncate_display(node.label .. '  (' .. node.count .. ')',
+        max_width)
+      local start_byte = #text
+      local icon_byte = start_byte + #(fold .. ' ')
+      local label_byte = icon_byte + #folder + 1
+      text = text .. prefix .. label
+      icons[#icons + 1] = { col = icon_byte, icon = folder, hl = hl }
+      marks[#marks + 1] = { col = label_byte, len = #label, hl = hl }
+      node_cells[#node_cells + 1] = {
+        col = start_byte,
+        node = {
+          type = 'directory', id = sub_id, category = category.id,
+          family = depth > 0 and node.id or nil,
+          count = node.count, network = category.network,
+        },
+      }
+    end
+    add(text)
+    icon_at[#lines] = icons
+    key_at[#lines] = marks
+    node_cells_at[#lines] = node_cells
+    node_at[#lines] = node_cells[1].node
+  end
+
+  --- Render one level of folders, packing collapsed runs into 1-4 columns.
+  ---
+  --- An expanded folder gets its own row followed by its children rendered at
+  --- full available width, so handles never merge across sibling folders.
+  ---@param items table[] Folder descriptors; `children` returns child items.
+  ---@param depth number Tree depth (0 = main categories).
+  ---@param parent_id string Owning node id prefix.
+  ---@param category table Category descriptor for node metadata.
+  ---@param folder string Folder icon glyph.
+  ---@param hl string Highlight group for folder icons and labels.
+  ---@return nil Nothing; appends to the sidebar accumulators.
+  ---@private
+  local function render_level(items, depth, parent_id, category, folder, hl)
+    local cols = packed_cols(depth * 2)
+    local shown = 0
+    local index = 1
+    while index <= #items and shown < M.MAX_VOICE_SUBFOLDERS do
+      local item = items[index]
+      local sub_id = parent_id .. '/' .. item.id
+      local is_expanded = state.expanded[sub_id] == true
+        or (state.filter ~= '' and item.count > 0)
+      if is_expanded then
+        append_folder_row({ item }, depth, parent_id, category, folder, hl)
+        shown = shown + 1
+        local children = item.children and item.children() or {}
+        if item.leaf then
+          append_leaf_rows(children, 4)
+        else
+          render_level(children, depth + 1, sub_id, item, folder,
+            'StrdlSidebarFamily')
+        end
+        index = index + 1
+      else
+        local chunk = {}
+        for offset = 0, cols - 1 do
+          local candidate = items[index + offset]
+          if candidate and shown + #chunk < M.MAX_VOICE_SUBFOLDERS then
+            local cid = parent_id .. '/' .. candidate.id
+            local expanded = state.expanded[cid] == true
+              or (state.filter ~= '' and candidate.count > 0)
+            if expanded then
+              break
+            end
+            chunk[#chunk + 1] = candidate
+          end
+        end
+        if #chunk == 0 then
+          break
+        end
+        append_folder_row(chunk, depth, parent_id, category, folder, hl)
+        shown = shown + #chunk
+        index = index + #chunk
+      end
+    end
+  end
 
   -- Name-only voice folders from the pinned LSP snapshot (ADR-0103).
   -- Folders reuse the Reference tab's `state.expanded` and `node_at` mechanics.
   section('Voice Categories')
   local filter = state.section == 'sounds' and state.filter or ''
   local categories = sound_voices.categories({ filter = filter })
-  local shown_folders = 0
+  local folder = folder_icon()
+  local main_items = {}
   for _, category in ipairs(categories) do
-    if shown_folders >= MAX_VOICE_FOLDERS then
+    if #main_items >= LIMITS.voice_folders then
       break
     end
-    local id = 'sounds/' .. category.id
-    local expanded = state.expanded[id] == true
-      or (filter ~= '' and category.count > 0)
-    local fold = glyph(expanded and 'dir_open' or 'dir_closed')
-    local prefix = '  ' .. fold .. ' '
-    local label = category.id .. '  (' .. category.count .. ')'
-    add(prefix .. label)
-    node_at[#lines] = {
-      type = 'directory', id = id, category = category.id,
-      count = category.count, network = category.network,
-    }
-    key_at[#lines] = { col = #prefix, len = #category.id }
-    shown_folders = shown_folders + 1
-    if expanded then
-      local folder_entries = sound_voices.entries({
-        category = category.id, filter = filter,
-      })
-      for index, entry in ipairs(folder_entries) do
-        if index > MAX_VOICES_PER_FOLDER then
-          break
-        end
-        add('    ' .. entry.name)
-        sound_at[#lines] = entry.name
-        sound_meta_at[#lines] = {
-          kind = 'voice', name = entry.name,
-          category = entry.category, origin = entry.origin,
-          source = entry.source, network = entry.network,
+    local view = sound_voices.family_view(category.id, { filter = filter })
+    local children, leaf = view.flat, true
+    if view.grouped then
+      leaf = false
+      children = {}
+      for _, group in ipairs(view.groups) do
+        children[#children + 1] = {
+          id = group.id, label = group.id, count = group.count,
+          children = function() return group.entries end, leaf = true,
         }
-        key_at[#lines] = { col = 4, len = #entry.name }
       end
-      if #folder_entries > MAX_VOICES_PER_FOLDER then
-        add('    + ' .. (#folder_entries - MAX_VOICES_PER_FOLDER) .. ' more')
+      if #view.flat > 0 then
+        local flat = view.flat
+        children[#children + 1] = {
+          id = '__flat', label = 'Other', count = #flat,
+          children = function() return flat end, leaf = true,
+        }
       end
     end
+    main_items[#main_items + 1] = {
+      id = category.id, label = category.id, count = category.count,
+      children = function() return children end, leaf = leaf,
+    }
   end
+  render_level(main_items, 0, 'sounds', { id = 'sounds' }, folder,
+    'StrdlSidebarFolder')
   if #categories == 0 then
-    add('    no matching voice categories')
+    add('  no matching voice categories')
   end
 
   section('Custom Sample Maps (Session-Only)')
   local custom = state.custom_maps or {}
   for index, map in ipairs(custom) do
-    if index > MAX_CUSTOM_MAPS then
+    if index > LIMITS.custom_maps then
       break
     end
     add('    ' .. map.name .. '  ' .. first_line(map.url, 36))
@@ -2233,6 +2454,15 @@ local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_a
     end,
   }
   key_at[#lines] = { col = 4, len = #add_label }
+
+  section('Network Sample Maps')
+  for _, map in ipairs(SAMPLE_MAPS_MODULE.network_entries()) do
+    add('    ' .. map.name .. '  ' .. first_line(map.url, 36))
+    sound_at[#lines] = map.name
+    sound_meta_at[#lines] = { kind = 'map', name = map.name, url = map.url }
+    key_at[#lines] = { col = 4, len = #map.name }
+  end
+  add('  registered by the hidden page (ADR-0031); not fetched by the sidebar')
 end
 
 -- Local explanations for live status and schema keys in the settings hover
@@ -2298,7 +2528,7 @@ local function render_live_status(lines, add, section, key_at, console_at)
     add('  status unavailable')
   end
   add_key('recent evaluations')
-  local recent = eval_module.history({ limit = MAX_RECENT_EVALS }) or {}
+  local recent = eval_module.history({ limit = LIMITS.recent_evals }) or {}
   if #recent == 0 then
     add('    none')
   end
@@ -2933,12 +3163,14 @@ function M.build()
     add('## ' .. title)
   end
 
+  state.sound_cells_at = {}
+  state.node_cells_at = {}
   add_tab_row(lines)
   if state.section == 'patterns' then
     render_patterns(lines, add, section, file_at, node_at, icon_at, marker_at)
   elseif state.section == 'sounds' then
     render_sounds(lines, add, section, sound_at, sound_meta_at, key_at,
-      resource_at, node_at)
+      resource_at, node_at, icon_at, state.sound_cells_at, state.node_cells_at)
   elseif state.section == 'settings' then
     render_settings(lines, add, section, toggle_at, setting_at, key_at, console_at)
   elseif state.section == 'export' then
@@ -2988,7 +3220,7 @@ local function apply_lines()
   end
   local lines = M.build()
   state.lines = lines
-  vim.api.nvim_buf_clear_namespace(state.bufnr, ICON_NS, 0, -1)
+  vim.api.nvim_buf_clear_namespace(state.bufnr, NS.icon, 0, -1)
   vim.bo[state.bufnr].modifiable = true
   vim.api.nvim_buf_set_lines(state.bufnr, 0, -1, true, lines)
   vim.bo[state.bufnr].modifiable = false
@@ -2999,24 +3231,24 @@ local function apply_lines()
   local sep_len = #sep_glyph
   for index, line in ipairs(lines) do
     if line:match('^## ') then
-      vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, index - 1, 0, {
+      vim.api.nvim_buf_set_extmark(state.bufnr, NS.icon, index - 1, 0, {
         end_col = #line, hl_group = 'StrdlSidebarHeader',
       })
     end
     if #line > 0 and #line % sep_len == 0
       and line == string.rep(sep_glyph, #line / sep_len) then
-      vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, index - 1, 0, {
+      vim.api.nvim_buf_set_extmark(state.bufnr, NS.icon, index - 1, 0, {
         end_col = #line, hl_group = 'StrdlSidebarSeparator',
       })
     end
   end
   local tab = state.tab_spans and state.tab_spans[state.tab_index]
   if tab then
-    vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, tab.row - 1,
+    vim.api.nvim_buf_set_extmark(state.bufnr, NS.icon, tab.row - 1,
       tab.start - 1, { end_col = tab.stop, hl_group = 'StrdlSidebarTab' })
     for index, span in ipairs(state.tab_spans) do
       if index ~= state.tab_index then
-        vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, span.row - 1,
+        vim.api.nvim_buf_set_extmark(state.bufnr, NS.icon, span.row - 1,
           span.start - 1, { end_col = span.stop, hl_group = 'StrdlSidebarTabInactive' })
       end
     end
@@ -3027,7 +3259,7 @@ local function apply_lines()
       local metas = meta.hl and { meta } or meta
       for _, cell in ipairs(metas) do
         if cell and cell.hl then
-          vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, row - 1, cell.col, {
+          vim.api.nvim_buf_set_extmark(state.bufnr, NS.icon, row - 1, cell.col, {
             end_col = cell.col + #cell.icon, hl_group = cell.hl,
           })
         end
@@ -3038,7 +3270,7 @@ local function apply_lines()
     ensure_git_highlight()
     for row, meta in pairs(state.marker_at) do
       if meta and meta.hl then
-        vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, row - 1, meta.col, {
+        vim.api.nvim_buf_set_extmark(state.bufnr, NS.icon, row - 1, meta.col, {
           end_col = meta.col + #meta.text, hl_group = meta.hl,
         })
       end
@@ -3050,7 +3282,7 @@ local function apply_lines()
       -- "width"), so key_at rows may hold a list of ranges.
       local marks = meta[1] and meta or { meta }
       for _, mark in ipairs(marks) do
-        vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, row - 1, mark.col, {
+        vim.api.nvim_buf_set_extmark(state.bufnr, NS.icon, row - 1, mark.col, {
           end_col = mark.col + mark.len, hl_group = mark.hl or 'StrdlConsoleKey',
         })
       end
@@ -3235,8 +3467,8 @@ end
 -- Returns false when the per-session cap is hit.
 ---@return boolean True when the prompt flow was started.
 function M.add_custom_map()
-  if #(state.custom_maps or {}) >= MAX_CUSTOM_MAPS then
-    vim.notify('strdl.nvim: at most ' .. MAX_CUSTOM_MAPS .. ' custom sample maps per session',
+  if #(state.custom_maps or {}) >= LIMITS.custom_maps then
+    vim.notify('strdl.nvim: at most ' .. LIMITS.custom_maps .. ' custom sample maps per session',
       vim.log.levels.WARN, { title = 'strdl.nvim' })
     return false
   end
@@ -3733,7 +3965,7 @@ local function highlight_key_help(bufnr)
   for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
     local indent, key, rest = line:match('^(%s+)(%S+)(.*)$')
     if indent == '  ' and keys[key] and rest:match('^%s') then
-      vim.api.nvim_buf_set_extmark(bufnr, FIELD_NS, index - 1, #indent, {
+      vim.api.nvim_buf_set_extmark(bufnr, NS.field, index - 1, #indent, {
         end_col = #indent + #key, hl_group = 'StrdlConsoleKey',
       })
     end
@@ -3934,7 +4166,7 @@ function M.open_filter()
   end
   state.filter_edited = false
   local bufnr = vim.api.nvim_create_buf(false, true)
-  pcall(vim.api.nvim_buf_set_name, bufnr, FILTER_NAME)
+  pcall(vim.api.nvim_buf_set_name, bufnr, NAMES.filter)
   vim.bo[bufnr].buftype = 'nofile'
   vim.bo[bufnr].bufhidden = 'wipe'
   vim.bo[bufnr].buflisted = false
@@ -3966,7 +4198,7 @@ function M.open_filter()
   -- working while editing a query.
   vim.keymap.set('i', '<Esc>', function() M.close_filter(false) end,
     vim.tbl_extend('force', insert_opts, { nowait = false, desc = 'Cancel Strudel sidebar filter' }))
-  state.filter_augroup = vim.api.nvim_create_augroup(FILTER_AUGROUP, { clear = true })
+  state.filter_augroup = vim.api.nvim_create_augroup(NAMES.filter_augroup, { clear = true })
   vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
     group = state.filter_augroup, buffer = bufnr,
     callback = function()
@@ -4104,6 +4336,59 @@ end
 
 -- Resolve the method under the cursor. A multi-column reference row holds one
 -- entry per column; every other row keeps the original line-to-entry mapping.
+--- Resolve the sound handle and metadata under the sidebar cursor.
+---
+--- Multi-column Sounds rows carry one handle per column, so the cursor's byte
+--- column selects the right cell; other rows use the simple row mapping.
+---@param line number|nil Row to inspect; uses the cursor row when omitted.
+---@return string|nil Handle name under the cursor.
+---@return table|nil Sound metadata, or nil when absent.
+---@private
+function M._sound_at_cursor(line)
+  local cells = line and state.sound_cells_at and state.sound_cells_at[line]
+  if cells then
+    local column = 0
+    local winid = active_sidebar_win()
+    if winid then
+      column = vim.api.nvim_win_get_cursor(winid)[2]
+    end
+    local chosen = cells[1]
+    for _, cell in ipairs(cells) do
+      if column >= cell.col then
+        chosen = cell
+      end
+    end
+    return chosen.value, chosen.meta
+  end
+  return state.sound_at[line], state.sound_meta_at[line]
+end
+
+--- Resolve the fold node under the sidebar cursor.
+---
+--- Multi-column Sounds folder rows carry one node per column, so the cursor's
+--- byte column selects the right cell; other rows use the simple row mapping.
+---@param line number|nil Row to inspect.
+---@return table|nil Fold node under the cursor, or nil.
+---@private
+function M._node_at_cursor(line)
+  local cells = line and state.node_cells_at and state.node_cells_at[line]
+  if not cells then
+    return state.node_at[line]
+  end
+  local column = 0
+  local winid = active_sidebar_win()
+  if winid then
+    column = vim.api.nvim_win_get_cursor(winid)[2]
+  end
+  local chosen = cells[1].node
+  for _, cell in ipairs(cells) do
+    if column >= cell.col then
+      chosen = cell.node
+    end
+  end
+  return chosen
+end
+
 --- Resolve the reference entry under the sidebar cursor.
 --
 -- Multi-column method rows hold one entry per column, so the cursor's byte
@@ -4557,8 +4842,8 @@ local function open_reference_doc(word)
   local header, tags = merge_title_tags(lines, width)
   local bufnr = ui.open_buffer('strdl://reference/detail', header, 'markdown')
   if type(bufnr) == 'number' then
-    vim.api.nvim_buf_clear_namespace(bufnr, HOVER_NS, 0, -1)
-    vim.api.nvim_buf_clear_namespace(bufnr, FIELD_NS, 0, -1)
+    vim.api.nvim_buf_clear_namespace(bufnr, NS.hover, 0, -1)
+    vim.api.nvim_buf_clear_namespace(bufnr, NS.field, 0, -1)
     apply_float_highlights(bufnr, header)
     apply_tag_highlights(bufnr, header, tags)
     local skip = {}
@@ -4702,66 +4987,6 @@ local function insert_sound_example(value, meta)
   return true
 end
 
-local SOUND_SCRATCH_HINT = '-- Nothing was evaluated. q returns to the sidebar; <leader>se evaluates this buffer.'
-
---- Build a commented scratch snippet that explains a sound row.
---
--- Produces display lines for the sound scratch buffer, including the note that
--- nothing was evaluated and how to evaluate the buffer explicitly. Network
--- maps are never fetched by the sidebar.
----@param value string Sound name.
----@param meta table|nil Sound metadata.
----@return string[] Snippet lines.
----@private
-local function sound_snippet(value, meta)
-  local name = tostring(value)
-  if type(meta) == 'table' and meta.kind == 'map' then
-    return {
-      '-- ' .. name .. ': network sample map (already registered by the hidden runtime; ADR-0031)',
-      '-- The sidebar never fetches it. Add s("<name from map>") to play one.',
-      "samples('" .. tostring(meta.url) .. "')",
-      SOUND_SCRATCH_HINT,
-    }
-  end
-  if type(meta) == 'table' and meta.kind == 'local' then
-    return {
-      '-- Local sample: ' .. tostring(meta.reference or name),
-      '-- Register the file with Strudel before playing it by name.',
-      's("' .. name .. '")',
-      SOUND_SCRATCH_HINT,
-    }
-  end
-  return {
-    '-- Offline synth: ' .. name,
-    '-- Grant audio with :StrdlEnableAudio if needed.',
-    'note("<c4 e4 g4 e4>").s("' .. name .. '")',
-    SOUND_SCRATCH_HINT,
-  }
-end
-
---- Open a sound's explanatory snippet in a scratch Strudel buffer.
---
--- Closes hover and sound floats, focuses a code window and opens a
--- `strdl://sidebar/sound` buffer with a return-to-sidebar mapping. The buffer
--- is not evaluated automatically.
----@param value string Sound name.
----@param meta table|nil Sound metadata.
----@return boolean True when the scratch buffer opened.
----@note Snippet pick actions never evaluate automatically.
----@private
-local function insert_sound(value, meta)
-  close_hover()
-  close_sound_float()
-  if not focus_code_window() then
-    return false
-  end
-  local bufnr = ui.open_buffer('strdl://sidebar/sound', sound_snippet(value, meta), 'strudel')
-  if type(bufnr) == 'number' then
-    attach_sidebar_return(bufnr)
-  end
-  return true
-end
-
 --- Cancel the hover timer and close the hover float.
 --
 -- Validity-checked and protected; clears `state.hover_win` and timer handle.
@@ -4866,6 +5091,97 @@ reference_detail_lines = function(word)
   return formatted
 end
 
+--- Build the shared context block for a derived family folder and its handles.
+--
+-- Both the subfolder row and the handles inside it show the same family
+-- context: a short description, voice roles derived from the offline handle
+-- names, and one `## Example` call highlighted as Strudel. When `handle` is
+-- given, its own `s("<handle>")` call is the example. No acoustic claim is
+-- invented beyond the dataset.
+---@param detail table Descriptor from `sound_voices.family_detail`.
+---@param handle string|nil Inner voice handle to lead with.
+---@return string[] Lines for the hover float.
+---@private
+function M._family_detail_lines(detail, handle)
+  local info = type(detail) == 'table' and detail or {}
+  local roles = info.suffixes or {}
+  local lines = { '# ' .. tostring(info.id or '') }
+  lines[#lines + 1] = ''
+  if info.note then
+    lines[#lines + 1] = info.note
+  else
+    lines[#lines + 1] = 'Instrument family ' .. tostring(info.id or '')
+      .. ' in ' .. tostring(info.category or '') .. ' ('
+      .. tostring(info.count or 0) .. ' handles).'
+  end
+  if #roles > 0 then
+    local shown = {}
+    for index = 1, math.min(#roles, 12) do
+      shown[#shown + 1] = roles[index]
+    end
+    lines[#lines + 1] = 'Voices: ' .. table.concat(shown, ', ')
+      .. (#roles > 12 and ', …' or '')
+  end
+  local example = handle or info.example
+    or (roles[1] and (tostring(info.id) .. '_' .. roles[1]) or nil)
+  if example then
+    lines[#lines + 1] = ''
+    lines[#lines + 1] = '## Example'
+    lines[#lines + 1] = '  s("' .. example .. '")'
+  end
+  return lines
+end
+
+--- Build hover lines for a derived family folder node.
+---
+---@param node table Node metadata from `node_at`.
+---@return string[]|nil Family context lines, or nil for other nodes.
+---@private
+function M._node_detail_lines(node)
+  local info = type(node) == 'table' and node or {}
+  if not info.family then
+    return nil
+  end
+  local detail = sound_voices.family_detail(info.family,
+    tostring(info.category or ''))
+  return detail and M._family_detail_lines(detail) or nil
+end
+
+--- Build the compact detail float for one offline voice handle.
+--
+-- Delegates to `M._family_detail_lines` when the handle belongs to a derived
+-- family, otherwise shows a short description and one highlighted `## Example`
+-- call. Everything comes from the offline name-only dataset; nothing is
+-- fetched or evaluated.
+---@param name string Voice handle name.
+---@param meta table Voice metadata from `sound_meta_at`.
+---@return string[] Lines for the hover float.
+---@private
+function M._voice_detail_lines(name, meta)
+  local info = type(meta) == 'table' and meta or {}
+  local family = tostring(name):match('^([^_]+)_')
+  local category = tostring(info.category or '')
+  if family and category ~= 'soundfont'
+    and category ~= 'todepond-bank-aliases'
+    and sound_voices.family_view(category).grouped then
+    local detail = sound_voices.family_detail(family, category)
+    if detail and detail.count > 1 then
+      return M._family_detail_lines(detail, name)
+    end
+  end
+  local note = sound_voices.instrument_note(name, tostring(info.category or ''))
+    or ('Offline name-only voice handle in ' .. tostring(info.category or '')
+      .. ' (' .. tostring(info.origin or '') .. ').')
+  return {
+    '# ' .. name,
+    '',
+    note,
+    '',
+    '## Example',
+    '  s("' .. name .. '")',
+  }
+end
+
 --- Build hover content for a sidebar row.
 --
 -- Resolves tab labels, reference entries, resources, pattern files (including
@@ -4887,6 +5203,10 @@ local function hover_lines_for(line)
       return { '# ' .. span.section, '', SECTION_INFO[span.section] or '' }, span.section
     end
     return nil
+  end
+  local node = M._node_at_cursor(line)
+  if node and node.family then
+    return M._node_detail_lines(node), 'Sound'
   end
   local entry = entry_at_cursor(line)
   if entry then
@@ -4926,9 +5246,8 @@ local function hover_lines_for(line)
     end
     return lines, 'Pattern'
   end
-  local sound = state.sound_at[line]
+  local sound, meta = M._sound_at_cursor(line)
   if sound then
-    local meta = state.sound_meta_at[line]
     local kind = type(meta) == 'table' and meta.kind or 'synth'
     local description
     if kind == 'map' then
@@ -4937,9 +5256,7 @@ local function hover_lines_for(line)
     elseif kind == 'local' then
       description = 'Local sample file (' .. tostring(meta.reference or sound) .. '). Enter inserts a snippet in the code window.'
     elseif kind == 'voice' then
-      description = 'Offline name-only voice handle (' .. tostring(meta.category)
-        .. ' / ' .. tostring(meta.origin) .. '). Enter inserts s("'
-        .. sound .. '") in the code window; nothing is fetched or evaluated.'
+      return M._voice_detail_lines(sound, meta), 'Sound'
     else
       description = 'Offline synth voice. Hover or K shows its waveform, alias and example in a float; Enter inserts a playable pattern in the code window.'
     end
@@ -5141,11 +5458,14 @@ function M.hover()
   -- K is the explicit signal to show a float dismissed with q again.
   state.float_dismissed = false
   local line = current_line()
-  local meta = line and state.sound_meta_at[line] or nil
-  if type(meta) == 'table' and meta.kind == 'map' then
-    return show_sound_float(meta.name or state.sound_at[line], meta.url, meta.custom)
+  local node = M._node_at_cursor(line)
+  if node and node.family then
+    return open_hover(M._node_detail_lines(node))
   end
-  local sound = line and state.sound_at[line] or nil
+  local sound, meta = M._sound_at_cursor(line)
+  if type(meta) == 'table' and meta.kind == 'map' then
+    return show_sound_float(meta.name or sound, meta.url, meta.custom)
+  end
   local synth = sound and SYNTH_INFO[sound] or nil
   if synth then
     return show_synth_float(sound, synth)
@@ -5289,11 +5609,63 @@ show_synth_float = function(name, info)
   return open_copy_float(lines, info.example, 'synth', 'synth example')
 end
 
+--- Build small-float preview lines for one sound row.
+---
+--- Used by `p/P` on sound rows so previews stay in a compact float instead of
+--- taking over the code buffer. Voice handles include their offline provenance.
+---@param value string Sound name.
+---@param meta table|nil Sound metadata.
+---@return string[] Preview lines.
+---@private
+local function sound_preview_lines(value, meta)
+  local info = type(meta) == 'table' and meta or {}
+  if info.kind == 'voice' then
+    return M._voice_detail_lines(value, info)
+  end
+  local snippet = sound_example_lines(value, info)[1]
+    or ('s("' .. value .. '")')
+  return {
+    '# ' .. value,
+    '',
+    info.kind == 'map' and 'Network sample map (ADR-0031)'
+      or (info.kind == 'local' and 'Local sample file' or 'Offline synth voice'),
+    '',
+    '## Example',
+    '  ' .. snippet,
+    '',
+    'p/P toggles this preview; i inserts the snippet.',
+  }
+end
+
+--- Show a sound's snippet in a small copyable float.
+---
+--- Replaces the old scratch Strudel buffer: map and synth rows keep their
+--- dedicated copy floats, while voice and local rows use `open_copy_float`.
+--- Nothing is evaluated, fetched or inserted automatically.
+---@param value string Sound name.
+---@param meta table|nil Sound metadata.
+---@return boolean True when the float opened.
+---@private
+local function show_sound_preview(value, meta)
+  local info = type(meta) == 'table' and meta or {}
+  local kind = info.kind or 'synth'
+  if kind == 'map' then
+    return show_sound_float(info.name or value, info.url, info.custom)
+  end
+  if kind == 'synth' and SYNTH_INFO[tostring(value)] then
+    return show_synth_float(value, SYNTH_INFO[tostring(value)])
+  end
+  local snippet = sound_example_lines(value, info)[1]
+    or ('s("' .. value .. '")')
+  return open_copy_float(sound_preview_lines(value, info), snippet,
+    kind == 'voice' and 'voice' or 'sound', 'sound snippet')
+end
+
 -- p/P preview: a non-focusing float, so arrows keep moving the real sidebar
 -- cursor and the preview follows it from one file row to the next.
 --- Build preview lines from a pattern file.
 --
--- Shows the path and a short header followed by up to `MAX_PREVIEW_LINES`
+-- Shows the path and a short header followed by up to `LIMITS.preview_lines`
 -- source lines. Read failures and empty files are represented with a message
 -- rather than an error.
 ---@param path string Pattern file path.
@@ -5313,7 +5685,7 @@ local function file_preview_lines(path)
     return lines
   end
   for line in handle:lines() do
-    if #lines >= MAX_PREVIEW_LINES then
+    if #lines >= LIMITS.preview_lines then
       break
     end
     lines[#lines + 1] = line
@@ -5349,21 +5721,63 @@ local function open_file_preview(path)
   return true
 end
 
---- Toggle the pattern-file preview for the row under the cursor.
+--- Toggle the small-float preview for the row under the cursor.
 --
--- Re-previewing the same path closes it. Rows without a file path are a no-op.
+-- Pattern-file rows preview their source; sound rows preview their snippet
+-- without taking over the code buffer. Re-previewing the same item closes it.
 ---@return boolean True when a preview opened; false when closed or unavailable.
 function M.preview()
   local line = current_line()
   local path = line and state.file_at[line] or nil
-  if not path then
-    return false
+  if path then
+    if state.preview_path == path then
+      close_preview()
+      return false
+    end
+    return open_file_preview(path)
   end
-  if state.preview_path == path then
+  local node = M._node_at_cursor(line)
+  if node and node.family then
+    local key = 'family:' .. node.id
+    if state.preview_sound == key then
+      close_preview()
+      return false
+    end
     close_preview()
-    return false
+    close_hover()
+    close_sound_float()
+    local lines = M._node_detail_lines(node)
+    local winid = lines and open_preview(lines, hover_placement(lines))
+    if not winid then
+      return false
+    end
+    state.preview_win = winid
+    state.preview_buf = vim.api.nvim_win_get_buf(winid)
+    state.preview_sound = key
+    highlight_float_keys(state.preview_buf, { 'p/P', 'i' })
+    return true
   end
-  return open_file_preview(path)
+  local sound, meta = M._sound_at_cursor(line)
+  if sound then
+    if state.preview_sound == sound then
+      close_preview()
+      return false
+    end
+    close_preview()
+    close_hover()
+    close_sound_float()
+    local lines = sound_preview_lines(sound, meta)
+    local winid = open_preview(lines, hover_placement(lines))
+    if not winid then
+      return false
+    end
+    state.preview_win = winid
+    state.preview_buf = vim.api.nvim_win_get_buf(winid)
+    state.preview_sound = sound
+    highlight_float_keys(state.preview_buf, { 'p/P', 'i' })
+    return true
+  end
+  return false
 end
 
 -- Cursor-driven hover covers reference rows, sound/map rows, every settings
@@ -5378,14 +5792,20 @@ end
 ---@private
 hover_reference_only = function()
   local line = current_line()
-  local meta = line and state.sound_meta_at[line] or nil
-  if type(meta) == 'table' and meta.kind == 'map' then
-    return show_sound_float(meta.name or state.sound_at[line], meta.url, meta.custom)
+  local node = M._node_at_cursor(line)
+  if node and node.family then
+    return open_hover(M._node_detail_lines(node))
   end
-  local sound = line and state.sound_at[line] or nil
+  local sound, meta = M._sound_at_cursor(line)
+  if type(meta) == 'table' and meta.kind == 'map' then
+    return show_sound_float(meta.name or sound, meta.url, meta.custom)
+  end
   local synth = sound and SYNTH_INFO[sound] or nil
   if synth then
     return show_synth_float(sound, synth)
+  end
+  if type(meta) == 'table' and meta.kind == 'voice' then
+    return open_hover(M._voice_detail_lines(sound, meta))
   end
   close_sound_float()
   local setting = line and state.setting_at[line] or nil
@@ -5915,7 +6335,9 @@ local function jump_useful_row(delta)
     col = tab and tab.row == row and tab.start - 1 or 0
   elseif state.node_at and state.node_at[row] then
     local icon = state.icon_at and state.icon_at[row]
-    col = icon and icon.col + #icon.icon + 1 or 0
+    local first = type(icon) == 'table' and (icon.hl and icon or icon[1])
+      or nil
+    col = first and first.col + #first.icon + 1 or 0
   end
   reveal_row(row, col)
   return true
@@ -5941,21 +6363,21 @@ local function jump_last_useful()
   return false
 end
 
--- Move the highlighted tab on the top row without switching sections; <CR>
--- confirms the selection. Outside that row the arrows keep their usual motion.
---- Move the highlighted tab on the top row without switching sections.
+-- Arrow keys on the header row switch tabs immediately; outside that row the
+-- arrows keep column motion.
+--- Switch the active sidebar section from the top tab row.
 --
--- `<CR>` later confirms the selection. Outside the tab row the arrows keep
--- their usual motion; returns false in that case.
+-- Returns false outside the tab row so the arrows keep their usual column
+-- motion. The cursor stays on the new tab so repeated presses keep switching.
 ---@param delta number Direction, +1 or -1.
----@return boolean True when the tab highlight moved.
+---@return boolean True when the section changed.
 ---@private
 local function select_tab(delta)
   if not M.is_open() or not is_tab_row(current_line()) then
     return false
   end
-  state.tab_index = ((state.tab_index - 1 + delta) % #SECTIONS) + 1
-  M.refresh()
+  local index = ((state.tab_index - 1 + delta) % #SECTIONS) + 1
+  M.set_section(SECTIONS[index])
   local tab = state.tab_spans and state.tab_spans[state.tab_index]
   local winid = active_sidebar_win()
   if tab and winid then
@@ -5964,22 +6386,29 @@ local function select_tab(delta)
   return true
 end
 
--- One arrow press moves between the method columns of a reference row.
+-- One arrow press moves between the item columns of a reference or sounds row.
 -- On a single-column row (or any other section) the arrows keep normal motion.
---- Move between method columns of a multi-column reference row.
+--- Move between columns of a multi-column reference or sounds row.
 --
--- On a single-column row or outside the reference section the arrows keep
--- normal motion and this returns false.
+-- On a single-column row or another section the arrows keep normal motion and
+-- this returns false. Sounds folder and handle rows use the same width-driven
+-- grid as Reference method rows.
 ---@param delta number Direction, +1 or -1.
 ---@return boolean True when the column selection changed.
 ---@private
-local function select_reference_column(delta)
-  if state.section ~= 'reference' or not M.is_open()
+function M._select_column(delta)
+  if not M.is_open()
     or vim.api.nvim_get_current_win() ~= state.winid then
     return false
   end
   local line = current_line()
-  local cells = line and state.method_cells and state.method_cells[line]
+  local cells
+  if state.section == 'reference' then
+    cells = line and state.method_cells and state.method_cells[line]
+  elseif state.section == 'sounds' then
+    cells = line and ((state.sound_cells_at and state.sound_cells_at[line])
+      or (state.node_cells_at and state.node_cells_at[line]))
+  end
   if not cells or #cells < 2 then
     return false
   end
@@ -6117,7 +6546,7 @@ local function actions()
     local column = math.min(math.max(0, mouse_column(pos) - 1), math.max(0, #text - 1))
     vim.api.nvim_win_set_cursor(pos.winid, { line, column })
     -- Clicking a reference category (or pattern folder) toggles it, like <CR>.
-    local node = state.node_at[line]
+    local node = M._node_at_cursor(line)
     if node and node.type == 'directory' then
       M.toggle_node(node.id)
       return
@@ -6162,15 +6591,15 @@ local function actions()
   ---@private
   local function arrow_tab(delta, motion)
     return function()
-      if not select_tab(delta) and not select_reference_column(delta) then
+      if not select_tab(delta) and not M._select_column(delta) then
         vim.cmd('normal! ' .. motion)
       end
     end
   end
   vim.keymap.set('n', '<Left>', arrow_tab(-1, 'h'),
-    vim.tbl_extend('force', opts, { desc = 'Previous tab or reference method column' }))
+    vim.tbl_extend('force', opts, { desc = 'Previous tab or item column' }))
   vim.keymap.set('n', '<Right>', arrow_tab(1, 'l'),
-    vim.tbl_extend('force', opts, { desc = 'Next tab or reference method column' }))
+    vim.tbl_extend('force', opts, { desc = 'Next tab or item column' }))
   --- Build a vertical-arrow handler that keeps dismissed hovers hidden.
   --
   -- A typed count multiplies the useful-row distance, so `5j` moves five
@@ -6211,14 +6640,14 @@ local function actions()
       M.toggle_node(node.id)
     end
   end, vim.tbl_extend('force', opts, { desc = 'Toggle Strudel sidebar directory' }))
-  -- h/l step between reference method columns when the row has more than one.
+  -- h/l step between reference or sounds item columns when a row has more than one.
   -- Folding is `o`; h/l must not collapse or expand directory rows.
   vim.keymap.set('n', 'h', function()
-    select_reference_column(-1)
-  end, vim.tbl_extend('force', opts, { desc = 'Previous reference method column' }))
+    M._select_column(-1)
+  end, vim.tbl_extend('force', opts, { desc = 'Previous reference or sounds column' }))
   vim.keymap.set('n', 'l', function()
-    select_reference_column(1)
-  end, vim.tbl_extend('force', opts, { desc = 'Next reference method column' }))
+    M._select_column(1)
+  end, vim.tbl_extend('force', opts, { desc = 'Next reference or sounds column' }))
   vim.keymap.set('n', 'R', function()
     M.refresh()
   end, vim.tbl_extend('force', opts, { desc = 'Refresh Strudel sidebar' }))
@@ -6291,7 +6720,7 @@ local function actions()
       end
       return
     end
-    local node = state.node_at[line]
+    local node = M._node_at_cursor(line)
     if node and node.type == 'directory' then
       M.toggle_node(node.id)
       return
@@ -6326,13 +6755,12 @@ local function actions()
       open_pattern(path)
       return
     end
-    local sound = state.sound_at[line]
+    local sound, meta = M._sound_at_cursor(line)
     if sound then
-      local meta = state.sound_meta_at[line]
       if type(meta) == 'table' and meta.kind == 'map' then
         show_sound_float(meta.name or sound, meta.url, meta.custom)
       else
-        insert_sound(sound, meta)
+        show_sound_preview(sound, meta)
       end
       return
     end
@@ -6364,9 +6792,9 @@ local function actions()
       insert_example(entry.name)
       return
     end
-    local sound = line and state.sound_at[line] or nil
+    local sound, meta = M._sound_at_cursor(line)
     if sound then
-      insert_sound_example(sound, state.sound_meta_at[line])
+      insert_sound_example(sound, meta)
     end
   end, vim.tbl_extend('force', opts, { desc = 'Insert Strudel example or sound snippet into the code buffer' }))
   vim.keymap.set('n', 'p', function()
@@ -6500,11 +6928,11 @@ function M.open(opts)
   end
 
   state.bufnr = vim.api.nvim_create_buf(false, true)
-  pcall(vim.api.nvim_buf_set_name, state.bufnr, NAME)
+  pcall(vim.api.nvim_buf_set_name, state.bufnr, NAMES.sidebar)
   vim.bo[state.bufnr].buftype = 'nofile'
   vim.bo[state.bufnr].bufhidden = 'wipe'
   vim.bo[state.bufnr].buflisted = false
-  vim.bo[state.bufnr].filetype = FILETYPE
+  vim.bo[state.bufnr].filetype = NAMES.filetype
   apply_lines()
 
   -- A normal right-hand split is resizable with :vertical resize, <C-w>>/<C-w><,
@@ -6529,7 +6957,7 @@ function M.open(opts)
   end
   sync_header()
 
-  state.win_augroup = vim.api.nvim_create_augroup(WIN_AUGROUP, { clear = true })
+  state.win_augroup = vim.api.nvim_create_augroup(NAMES.win_augroup, { clear = true })
   vim.api.nvim_create_autocmd('WinClosed', {
     group = state.win_augroup, pattern = tostring(state.winid),
     callback = function() M.close() end,
@@ -6721,7 +7149,7 @@ function M.setup(opts)
   state.filter = ''
   state.filter_previous = ''
   if state.enabled then
-    state.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
+    state.augroup = vim.api.nvim_create_augroup(NAMES.augroup, { clear = true })
     vim.api.nvim_create_autocmd('VimLeavePre', {
       group = state.augroup, callback = function() M.shutdown() end,
     })

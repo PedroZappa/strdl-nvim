@@ -1287,10 +1287,15 @@ command index see docs/COMMANDS.md.
                                   .
 :StrdlSamples [filter]             Browse all sample sources via Telescope or
                                    fallback.
-:StrdlVoices [filter]              Browse offline name-only s("...") voice
-                                   handles via Telescope or fallback; insert,
-                                   swap under cursor, or preview without
-                                   evaluating or fetching.
+:StrdlVoices [insert|swap|preview] [filter]
+                                   Browse offline name-only s("...") voice
+                                   handles in the rounded fuzzy float with
+                                   live preview. Default action follows the
+                                   cursor (swap inside a quoted s/sound literal,
+                                   insert otherwise); optional leading action
+                                   keyword overrides it, and <Tab> cycles
+                                   actions inside the float. Never evaluates,
+                                   fetches or grants consent.
 :Telescope strdl snippets          Telescope extension (implemented when
                                    telescope.nvim is available).
 :Telescope strdl samples           Local sample picker from the same extension.

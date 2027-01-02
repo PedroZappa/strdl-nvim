@@ -320,7 +320,7 @@ tests/
   CLI >= 0.25 and is opt-in via `parser.auto_install = true` or
   `require('strdl.ts').install()`; no network or compiler side effect occurs by
   default.
-- The LSP contract targets the **published `1.9.4`** server. Server `1.1.0`
+- The LSP contract targets the **published `1.9.4` ** server. Server `1.1.0`
   published pull diagnostics, semantic-token range/delta and signature-help
   range additively (server ADR-138), negotiated only when the client requests
   them (server ADR-198); this plugin deliberately does not depend on those
@@ -685,7 +685,7 @@ This is the canonical command/API table; the same table appears in the
 | — | `strdl.snippets.register_dirs(dirs)` | Register snippet directories at runtime. |
 | `:StrdlSamples [filter]` / `:Telescope strdl samples` | `strdl.samples('all:', opts)` | Browse local samples followed by virtual network-map, snippet and reference rows; browsing never fetches or auto-evaluates. The `strdl.samples('local:', opts)` API stays files-only. |
 | — | `strdl.samples_available(opts)` | List deterministic local sample entries. |
-| `:StrdlVoices [filter]` | `strdl.voices(opts)` | Browse 1,059 offline name-only `s("...")` handles from the pinned LSP snapshot; insert, swap under cursor or preview_only with no evaluation, fetch or audio grant (ADR-0103). |
+| `:StrdlVoices [insert|swap|preview] [filter]` | `strdl.voices(opts)` | Browse 1,059 offline name-only `s("...")` handles from the pinned LSP snapshot in a rounded fuzzy float; cursor-derived default action, `<Tab>` cycles actions, no evaluation, fetch or audio grant (ADR-0103). |
 | — | `strdl.workspace.accept_external(path)` / `strdl.workspace.trust(path)` | Explicitly accept an external path for the current session. |
 | — | `strdl.workspace.reload()` / `strdl.workspace.state()` | Reload project data or inspect recents/favorites and storage state. |
 | `:StrdlLogs` | `strdl.logs()` | Open structured runtime logs/errors. |

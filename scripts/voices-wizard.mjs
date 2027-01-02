@@ -81,8 +81,9 @@ export const CASES = /** @type {Array<VoiceCase>} */ ([
     title: 'fuzzy query narrows by handle, category and source',
     lines: ['setcpm(120/4)', ''],
     steps: [
-      'Run :StrdlVoices AJKPercusyn and confirm handle and alias variants appear',
+      'Run :StrdlVoices AJKPercusyn and confirm the rounded fuzzy float opens with handle and alias variants and a live preview float',
       'Filter by dough-piano and by zzfx-synth; confirm category and origin matches',
+      'Press <Tab>; confirm the float title and preview cycle through insert, swap and preview_only',
       'Cancel with <Esc>; confirm the buffer is unchanged and no fetch occurs',
     ],
     check: 'queries filter by name, category and source; browsing never fetches or evaluates',
@@ -92,8 +93,8 @@ export const CASES = /** @type {Array<VoiceCase>} */ ([
     title: 'insert action places s("<voice>") at the code cursor',
     lines: ['setcpm(120/4)', 'note("<c4 e4>")', ''],
     steps: [
-      'Place the cursor on the blank line and run :StrdlVoices',
-      'Choose insert and select a catalogue handle; confirm s("<voice>") appears at the cursor',
+      'Place the cursor on the blank line and run :StrdlVoices; confirm the float title shows insert',
+      'Select a catalogue handle; confirm s("<voice>") appears at the cursor',
       'Confirm no evaluation or audio consent grant occurred, then undo in one step',
     ],
     check: 'insert is one undo step, adds only s("<voice>") and never evaluates',
@@ -103,7 +104,7 @@ export const CASES = /** @type {Array<VoiceCase>} */ ([
     title: 'swap replaces the handle under the cursor in real code',
     lines: ['setcpm(124/4)', 's("bd sd").gain(0.8)', ''],
     steps: [
-      'Put the cursor on bd, run :StrdlVoices and choose swap, then pick cp',
+      'Put the cursor on bd and run :StrdlVoices; confirm the float title shows swap and the prompt is seeded with uzu-drumkit, then pick cp',
       'Confirm the line reads s("cp sd").gain(0.8) with quote style and chain intact',
       'Undo in one step; confirm s("bd sd").gain(0.8) returns',
     ],
@@ -114,8 +115,8 @@ export const CASES = /** @type {Array<VoiceCase>} */ ([
     title: 'swap refuses non-literal cursors and replaces single handles wholly',
     lines: ['setcpm(96/4)', "sound('gm_piano').room(0.4)", 'note("c4")', ''],
     steps: [
-      'Place the cursor on note("c4"), run :StrdlVoices and choose swap; confirm a WARN notice and no edit',
-      'Place the cursor inside gm_piano and swap to gm_epiano1',
+      'Place the cursor on note("c4"), run :StrdlVoices swap; confirm a WARN notice before any picker opens and no edit',
+      'Place the cursor inside gm_piano, run :StrdlVoices; confirm the float title shows swap, then pick gm_epiano1',
       'Confirm sound(\'gm_epiano1\').room(0.4) preserves single quotes and chain',
     ],
     check: 'invalid cursor is refused explicitly; single-handle swap keeps quote style and chain',
@@ -125,7 +126,7 @@ export const CASES = /** @type {Array<VoiceCase>} */ ([
     title: 'Sounds voice folders fold, filter and respect sample_maps gating',
     lines: ['setcpm(120/4)', 's("bd sd")', ''],
     steps: [
-      'Open :StrdlSidebar sounds; confirm Voice Categories shows source-derived folders with counts',
+      'Open :StrdlSidebar sounds; confirm icon-prefixed Voice Categories with counts, waveform-icon-prefixed indented handle rows in a distinct highlight, differently coloured derived machine-family subfolders (plus GM families and maker-prefix alias folders), one-to-four-column packing with handles aligned beneath their own folder column and h/l stepping one folder per press, matching compact instrument-family context with a Strudel-highlighted example in hover/K, and Network Sample Maps at the bottom',
       'Toggle dough-piano with o and <CR> and mouse click, then press R; confirm fold state survives refresh',
       'Hover or press K on a voice row; confirm its category, origin and source appear in a float',
       'Press / and type AJKPercusyn; confirm matching categories open, then clear the filter',

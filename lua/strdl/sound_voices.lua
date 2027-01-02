@@ -9,9 +9,13 @@
 local M = {}
 
 local DEFAULT_PATH = 'lua/strdl/data/sound-voices.json'
+local NOTES_PATH = 'lua/strdl/data/drum-machine-notes.json'
+local CATEGORY_NOTES_PATH = 'lua/strdl/data/voice-category-notes.json'
 local SUPPORTED_VERSIONS = { ['strdl/sound-voices/1'] = true }
 
 local state = { data = nil, index = {}, error = nil, notified = false }
+local notes_state = { data = nil, tried = false }
+local category_notes_state = { data = nil, tried = false }
 
 --- Resolve the bundled dataset path through Neovim's runtime path.
 ---
@@ -206,6 +210,322 @@ function M.source()
     return nil
   end
   return state.data.source
+end
+
+--- Return the upstream source descriptor for one category id.
+---
+--- Soundfont entries come from a package rather than a map source and have no
+--- `sources` descriptor; nil is returned for those categories.
+---@param category string Source-derived category id.
+---@return table|nil Matching `{ id, repo, commit, path, url, digest, origin,
+---   licenseNote, count }` descriptor, or nil.
+function M.source_for(category)
+  local source = M.source()
+  if type(source) ~= 'table' or type(source.sources) ~= 'table' then
+    return nil
+  end
+  for _, entry in ipairs(source.sources) do
+    if entry.id == category then
+      return entry
+    end
+  end
+  return nil
+end
+
+--- Category size above which derived name-prefix subfolders are offered.
+---@type integer
+M.SUBFOLDER_THRESHOLD = 60
+
+--- Return the cited GM-family handle map for a category, when available.
+---
+---@param category string Source-derived category id.
+---@return table<string,string[]>|nil Map from family id to ordered handles.
+function M.family_map(category)
+  local data = M._load_category_notes()
+  local map = data and type(data.family_map) == 'table'
+    and data.family_map[tostring(category)]
+  return type(map) == 'table' and map or nil
+end
+
+--- Derive subfolders for one voice category.
+---
+--- `soundfont` uses the cited 16 General MIDI program families;
+--- `todepond-bank-aliases` groups aliases by manufacturer prefix; other large
+--- categories use the prefix before the first `_` when it forms balanced
+--- groups. Flat and singleton entries are returned in `flat` so nothing is
+--- hidden.
+---
+---@param category string Source-derived category id.
+---@param opts table|nil Options: `filter` and `all` (see `M.entries`).
+---@return table `{ grouped = boolean, groups = table[], flat = table[] }`,
+---   where each group is `{ id, count, entries }`.
+function M.family_view(category, opts)
+  local filter = type(opts) == 'table' and opts.filter or nil
+  local all = type(opts) == 'table' and opts.all or nil
+  local entries = M.entries({
+    category = category, filter = filter, all = all,
+  })
+  if category == 'soundfont' or category == 'todepond-bank-aliases' then
+    local visible = {}
+    for _, entry in ipairs(entries) do
+      visible[entry.name] = entry
+    end
+    local order, buckets = {}, {}
+    if category == 'soundfont' then
+      local map = M.family_map('soundfont') or {}
+      for family, names in pairs(map) do
+        order[#order + 1] = family
+        buckets[family] = names
+      end
+      table.sort(order, function(a, b)
+        return (buckets[a][1] or '') < (buckets[b][1] or '')
+      end)
+    else
+      for _, entry in ipairs(M.entries({ category = category, all = all })) do
+        local name = tostring(entry.name)
+        local key = name:match('^([A-Z][a-z]+)') or name:match('^([A-Z]+)') or name
+        if not buckets[key] then
+          buckets[key] = {}
+          order[#order + 1] = key
+        end
+        buckets[key][#buckets[key] + 1] = name
+      end
+      table.sort(order)
+    end
+    local groups = {}
+    for _, key in ipairs(order) do
+      local members = {}
+      for _, name in ipairs(buckets[key] or {}) do
+        if visible[name] then
+          members[#members + 1] = visible[name]
+        end
+      end
+      if #members > 0 then
+        groups[#groups + 1] = { id = key, count = #members, entries = members }
+      end
+    end
+    return { grouped = true, groups = groups, flat = {} }
+  end
+  local grouped = {}
+  local flat = {}
+  for _, entry in ipairs(entries) do
+    local prefix = tostring(entry.name):match('^([^_]+)_')
+    if prefix then
+      local bucket = grouped[prefix] or {}
+      bucket[#bucket + 1] = entry
+      grouped[prefix] = bucket
+    else
+      flat[#flat + 1] = entry
+    end
+  end
+  local families = {}
+  for id, members in pairs(grouped) do
+    if #members >= 2 then
+      families[#families + 1] = { id = id, count = #members, entries = members }
+    else
+      for _, entry in ipairs(members) do
+        flat[#flat + 1] = entry
+      end
+    end
+  end
+  local all_entries = M.entries({
+    category = category,
+    all = type(opts) == 'table' and opts.all or nil,
+  })
+  local largest = 0
+  for _, family in ipairs(families) do
+    largest = math.max(largest, family.count)
+  end
+  local dominant = #families >= 2
+    and #all_entries > M.SUBFOLDER_THRESHOLD
+    and largest * 2 <= #all_entries
+  if not dominant then
+    for _, family in ipairs(families) do
+      for _, entry in ipairs(family.entries) do
+        flat[#flat + 1] = entry
+      end
+    end
+    families = {}
+  else
+    table.sort(families, function(a, b) return a.id < b.id end)
+  end
+  return { grouped = dominant, groups = families, flat = flat }
+end
+
+--- Derive verifiable context for one name-prefix family in a category.
+---
+--- Uses only the offline name-only dataset: member handles, their voice role
+--- suffixes, category, origin, source and the upstream source descriptor.
+--- No acoustic description is invented; hardware/instrument character is not
+--- present in the name-only snapshot.
+---
+---@param family string Prefix before `_` identifying the family.
+---@param category string Source-derived category id.
+---@return table|nil `{ id, category, count, origin, source, network, suffixes,
+---   source_descriptor }`, or nil when no handles belong to the family.
+function M.family_detail(family, category)
+  if type(family) ~= 'string' or family == ''
+    or type(category) ~= 'string' or category == '' then
+    return nil
+  end
+  local members = {}
+  local view = M.family_view(category)
+  local group_id = nil
+  for _, group in ipairs(view.groups) do
+    if group.id == family then
+      members = group.entries
+      group_id = family
+      break
+    end
+  end
+  if not group_id then
+    local prefix = family .. '_'
+    for _, entry in ipairs(M.entries({ category = category, all = true })) do
+      local name = tostring(entry.name)
+      if name:sub(1, #prefix) == prefix then
+        members[#members + 1] = entry
+      end
+    end
+  end
+  local roles = {}
+  local origin, source, network
+  for _, entry in ipairs(members) do
+    local name = tostring(entry.name)
+    local role = group_id == 'soundfont' and name:gsub('^gm_', '')
+      or name:match('^' .. family .. '_(.+)$') or name:gsub('^' .. family, '')
+    if role ~= '' and not roles[role] then
+      roles[role] = true
+    end
+    origin = origin or entry.origin
+    source = source or entry.source
+    network = entry.network == true
+  end
+  if #members == 0 then
+    return nil
+  end
+  local suffixes = {}
+  for role in pairs(roles) do
+    suffixes[#suffixes + 1] = role
+  end
+  table.sort(suffixes)
+  return {
+    id = family,
+    category = category,
+    count = #members,
+    origin = origin,
+    source = source,
+    network = network,
+    suffixes = suffixes,
+    example = members[1] and members[1].name or nil,
+    source_descriptor = M.source_for(category),
+    note = M.family_note(family, category),
+  }
+end
+
+--- Lazily load the offline, cited drum-machine history notes.
+---
+--- Returns nil without a warning when the optional dataset is absent or
+--- invalid; the hover falls back to its derived description.
+---@return table|nil `{ version, sources, notes }`, or nil when unavailable.
+---@private
+local function load_notes()
+  if notes_state.tried then
+    return notes_state.data
+  end
+  notes_state.tried = true
+  local found = vim.api.nvim_get_runtime_file(NOTES_PATH, false)
+  local path = found[1]
+  if not path then
+    return nil
+  end
+  local ok, file = pcall(io.open, path, 'r')
+  if not ok or not file then
+    return nil
+  end
+  local content = file:read('*a')
+  file:close()
+  local decoded_ok, decoded = pcall(vim.json.decode, content)
+  if not decoded_ok or type(decoded) ~= 'table'
+    or type(decoded.notes) ~= 'table' or type(decoded.sources) ~= 'table' then
+    return nil
+  end
+  notes_state.data = decoded
+  return decoded
+end
+
+--- Lazily load offline, cited notes for the remaining voice categories.
+---
+---@return table|nil Parsed `voice-category-notes.json`, or nil when absent.
+---@private
+function M._load_category_notes()
+  if category_notes_state.tried then
+    return category_notes_state.data
+  end
+  category_notes_state.tried = true
+  local found = vim.api.nvim_get_runtime_file(CATEGORY_NOTES_PATH, false)
+  local path = found[1]
+  if not path then
+    return nil
+  end
+  local ok, file = pcall(io.open, path, 'r')
+  if not ok or not file then
+    return nil
+  end
+  local content = file:read('*a')
+  file:close()
+  local decoded_ok, decoded = pcall(vim.json.decode, content)
+  if not decoded_ok or type(decoded) ~= 'table'
+    or type(decoded.sources) ~= 'table' then
+    return nil
+  end
+  category_notes_state.data = decoded
+  return decoded
+end
+
+--- Return a cited note from one entry in a notes table.
+---
+---@param table_data table|nil Parsed notes dataset.
+---@param section string Top-level section such as `notes` or `family_notes`.
+---@param key string Entry key.
+---@return string|nil Note text, or nil when absent.
+---@private
+local function note_at(table_data, section, key)
+  local bucket = table_data and type(table_data[section]) == 'table'
+    and table_data[section] or nil
+  local entry = bucket and bucket[key]
+  return type(entry) == 'table' and type(entry.note) == 'string'
+    and entry.note or nil
+end
+
+--- Return a cited historical description for one drum-machine family.
+---
+---@param family string Machine family prefix, e.g. `RolandTR808`.
+---@param category string Source-derived category id.
+---@return string|nil One-sentence sourced description, or nil when unverified.
+function M.family_note(family, category)
+  if category == 'dough-tidal-drum-machines' then
+    return note_at(load_notes(), 'notes', family)
+  end
+  return note_at(M._load_category_notes(), 'family_notes',
+    tostring(category) .. '/' .. tostring(family))
+end
+
+--- Return a cited category-level description for one voice category.
+---
+---@param category string Source-derived category id.
+---@return string|nil One-sentence sourced description, or nil.
+function M.category_note(category)
+  return note_at(M._load_category_notes(), 'category_notes', tostring(category))
+end
+
+--- Return a cited description for one individual voice handle.
+---
+---@param name string Voice handle name, e.g. `gm_epiano1` or `piano`.
+---@param category string Source-derived category id.
+---@return string|nil One-sentence sourced description, or nil.
+function M.instrument_note(name, category)
+  return note_at(M._load_category_notes(), 'instrument_notes', tostring(name))
+    or M.category_note(category)
 end
 
 return M

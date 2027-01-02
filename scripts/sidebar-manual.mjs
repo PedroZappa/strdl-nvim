@@ -261,7 +261,7 @@ export const CASES = Object.freeze([
       'Confirm the network maps are display-only: no fetch, cache, or consent prompt occurs',
       'Confirm the sound names (local, synth, and map rows) are highlighted as keys',
       'Hover an offline synth row (or press K): a focusable float shows its waveform, alias, example and related docs; mouse-copy and y work',
-      'Confirm Enter on a synth row opens a strdl://sidebar/sound snippet buffer in the code window with q returning to the sidebar; i is the key that inserts at the cursor',
+      'Confirm Enter on a synth row opens a small copyable preview float beside the sidebar with q closing and no code buffer; i is the key that inserts at the code cursor',
       'Press i on a map and a synth row and confirm each snippet lands at the previous code cursor position and any open hover or sound float closes',
       'Hover a network map: a float opens beside the sidebar with samples("<url>"); no code buffer opens',
       'Click into the float and select/copy its text with the mouse; y also copies the call',

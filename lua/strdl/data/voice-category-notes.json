@@ -1,0 +1,1218 @@
+{
+  "version": "strdl/voice-category-notes/1",
+  "provenance": "Curated original one-sentence contextual summaries of the cited public sources; no source prose copied verbatim. Unverified items are omitted so the hover falls back to derived context.",
+  "sources": {
+    "s1": "https://codeberg.org/uzu/strudel/releases",
+    "s2": "https://tidalcycles.org/docs/configuration/AudioSamples/default_library",
+    "s3": "https://github.com/TodePond/samples/blob/main/tidal-drum-machines-alias.json",
+    "s4": "https://archive.org/details/SalamanderGrandPianoV3",
+    "s5": "https://unpkg.com/@strudel/soundfonts@1.4.0/gm.mjs",
+    "s6": "https://dsource.in/resource/making-mridangam-bengaluru-karnataka/introduction",
+    "s7": "https://github.com/sgossner/VCSL",
+    "s8": "https://codeberg.org/uzu/strudel/raw/branch/main/packages/superdough/synth.mjs",
+    "s9": "https://codeberg.org/uzu/strudel/raw/branch/main/packages/superdough/noise.mjs",
+    "s10": "https://github.com/KilledByAPixel/ZzFX/blob/master/ZzFX.js",
+    "s11": "https://en.wikipedia.org/wiki/Balafon",
+    "s12": "https://en.wikipedia.org/wiki/%C4%90%C3%A0n_tranh",
+    "s13": "https://hohner.de/en/instruments/harmonicas/diatonic/progressive/special-20",
+    "s14": "https://en.wikipedia.org/wiki/Ocarina",
+    "s15": "https://raw.githubusercontent.com/felixroos/dough-samples/main/vcsl.json",
+    "s16": "https://en.wikipedia.org/wiki/Pipe_organ",
+    "s17": "https://en.wikipedia.org/wiki/Psaltery",
+    "s18": "https://en.wikipedia.org/wiki/Recorder_(musical_instrument)",
+    "s19": "https://en.wikipedia.org/wiki/Saxophone",
+    "s20": "https://www.hnwhite.com/saxello",
+    "s21": "https://en.wikipedia.org/wiki/Shaker_(musical_instrument)",
+    "s22": "http://www.soundonsound.com/techniques/sampled-orchestra-part7",
+    "s23": "https://hohner.de/en/instruments/harmonicas/chromatic/performance/new-super-64",
+    "s24": "https://en.wikipedia.org/wiki/Suspended_cymbal",
+    "s25": "https://en.wikipedia.org/wiki/Tom_drum",
+    "s26": "https://en.wikipedia.org/wiki/Vibraphone",
+    "s27": "https://en.wikipedia.org/wiki/Xylophone",
+    "s28": "https://strudel.cc/learn/synths",
+    "s29": "https://en.wikipedia.org/wiki/History_of_timpani",
+    "s30": "https://en.wikipedia.org/wiki/Glass_harp",
+    "s31": "https://lumbeat.com/drum-machine/machines/akai-mpc60",
+    "s32": "http://www.muzines.co.uk/articles/akai-xr10/387",
+    "s33": "https://www.alesis.com/company.html",
+    "s34": "https://lumbeat.com/drum-machine/machines/alesis-sr-16",
+    "s35": "https://lumbeat.com/drum-machine/machines/boss-dr-110",
+    "s36": "https://rolandcorp.com.au/blog/roland-drum-machine-chronicle-1964-2016",
+    "s37": "https://lumbeat.com/drum-machine/machines/boss-dr-55",
+    "s38": "https://www.casio.com/intl/electronic-musical-instruments/brands/casiotone/history",
+    "s39": "https://www.computinghistory.org.uk/det/35150/Casio-VL-Tone",
+    "s40": "https://en.wikipedia.org/wiki/Doepfer_MS-404",
+    "s41": "https://www.soundonsound.com/music-business/30-years-emu",
+    "s42": "https://www.soundonsound.com/music-business/e-mu-systems-sp-1200",
+    "s43": "https://soundonsound.com/reviews/korg-ddm110",
+    "s44": "https://soundonsound.com/music-business/history-korg-part-1",
+    "s45": "https://soundonsound.com/reviews/korg-m1-retrozone",
+    "s46": "https://soundonsound.com/music-business/history-korg-part-2",
+    "s47": "https://lumbeat.com/drum-machine/machines/linn-9000",
+    "s48": "https://lumbeat.com/drum-machine/machines/linn-lm-1",
+    "s49": "https://www.rogerlinndesign.com/about/roger-faq",
+    "s50": "https://en.wikipedia.org/wiki/Moog_Concertmate_MG-1",
+    "s51": "https://www.tomoberheim.com/historical-products",
+    "s52": "https://vintagesynth.com/rhodes/chroma-polaris",
+    "s53": "https://ace-tone.com/about",
+    "s54": "https://articles.roland.com/cr-78-the-whole-story",
+    "s55": "https://support.roland.com/hc/en-us/articles/201963649-CR-8000-Technical-Specifications",
+    "s56": "https://www.soundonsound.com/music-business/history-roland-part-3",
+    "s57": "https://www.soundonsound.com/people/history-roland-part-2",
+    "s58": "https://www.soundonsound.com/music-business/history-roland-part-4",
+    "s59": "https://soundonsound.com/reviews/roland-mc202",
+    "s60": "https://soundonsound.com/reviews/roland-sh-101-sh-09",
+    "s61": "https://soundonsound.com/music-business/roland-system-100",
+    "s62": "https://hollowsun.com/nostalgia/contributors/sakata",
+    "s63": "https://www.perfectcircuit.com/signal/1980s-drum-machines",
+    "s64": "https://www.vintagesynth.com/sequential-circuits/tom",
+    "s65": "https://en.wikipedia.org/wiki/Serge_synthesizer",
+    "s66": "https://simmonsdrums.net/history",
+    "s67": "https://vintagesynth.com/misc/stix.php",
+    "s68": "https://drummachineshavenosoul.com/museum/univox-micro-rhythmer-12",
+    "s69": "https://www.muzines.co.uk/articles/yamaha-rm50/10494",
+    "s70": "https://www.muzines.co.uk/articles/false-economies/9124",
+    "s71": "https://lumbeat.com/drum-machine/machines/yamaha-rx5",
+    "s72": "https://www.smemmusic.ch/en/yamaha-ry-30-digital-rhythm-programmer",
+    "s73": "https://www.muzines.co.uk/articles/yamaha-tg33-vector-expander/7385"
+  },
+  "category_notes": {
+    "uzu-drumkit": {
+      "note": "TidalCycles' minimal uzu electronic kit became Strudel's default drumkit; strudel.json maps 16 drum names.",
+      "source": "s1"
+    },
+    "dough-dirt-samples": {
+      "note": "TidalCycles Dirt sample pack: casio drums, crows, world drums, crickets, jazz hits, metal tinks, spoken numbers, noise.",
+      "source": "s2"
+    },
+    "todepond-bank-aliases": {
+      "note": "TodePond/samples' 67 aliases map long tidal-drum-machines names to short .bank() names for older clients.",
+      "source": "s3"
+    },
+    "dough-piano": {
+      "note": "piano.json's 29 pitched samples come from Alexander Holm's CC-BY Salamander Grand Piano V3 (Yamaha C5).",
+      "source": "s4"
+    },
+    "soundfont": {
+      "note": "@strudel/soundfonts' 125 gm_* handles map the MMA GM Level 1 sound set (gm_piano bundles programs 1-4).",
+      "source": "s5"
+    },
+    "dough-mridangam": {
+      "note": "Carnatic mridangam strokes named by solkattu bols such as tha, dhi, thom, nam and gumki.",
+      "source": "s6"
+    },
+    "dough-vcsl": {
+      "note": "VCSL (Versilian Community Sample Library) is a CC0 general-purpose sample set expanding VSCO 2 CE.",
+      "source": "s7"
+    },
+    "synth-waveform": {
+      "note": "Superdough's built-in Web Audio oscillators: one, sine, sawtooth, square, triangle and custom partials.",
+      "source": "s8"
+    },
+    "synth-noise": {
+      "note": "Superdough's cached noise buffers: white, pink, brown and sparse crackle impulses.",
+      "source": "s9"
+    },
+    "zzfx-synth": {
+      "note": "ZzFX ('Zuper Zmall Zound Zynth') is Frank Force's MIT-licensed procedural sound-effect generator.",
+      "source": "s10"
+    }
+  },
+  "family_map": {
+    "soundfont": {
+      "Piano": [
+        "gm_piano",
+        "gm_epiano1",
+        "gm_epiano2",
+        "gm_harpsichord",
+        "gm_clavinet"
+      ],
+      "Chromatic Percussion": [
+        "gm_celesta",
+        "gm_glockenspiel",
+        "gm_music_box",
+        "gm_vibraphone",
+        "gm_marimba",
+        "gm_xylophone",
+        "gm_tubular_bells",
+        "gm_dulcimer"
+      ],
+      "Organ": [
+        "gm_drawbar_organ",
+        "gm_percussive_organ",
+        "gm_rock_organ",
+        "gm_church_organ",
+        "gm_reed_organ",
+        "gm_accordion",
+        "gm_harmonica",
+        "gm_bandoneon"
+      ],
+      "Guitar": [
+        "gm_acoustic_guitar_nylon",
+        "gm_acoustic_guitar_steel",
+        "gm_electric_guitar_jazz",
+        "gm_electric_guitar_clean",
+        "gm_electric_guitar_muted",
+        "gm_overdriven_guitar",
+        "gm_distortion_guitar",
+        "gm_guitar_harmonics"
+      ],
+      "Bass": [
+        "gm_acoustic_bass",
+        "gm_electric_bass_finger",
+        "gm_electric_bass_pick",
+        "gm_fretless_bass",
+        "gm_slap_bass_1",
+        "gm_slap_bass_2",
+        "gm_synth_bass_1",
+        "gm_synth_bass_2"
+      ],
+      "Strings": [
+        "gm_violin",
+        "gm_viola",
+        "gm_cello",
+        "gm_contrabass",
+        "gm_tremolo_strings",
+        "gm_pizzicato_strings",
+        "gm_orchestral_harp",
+        "gm_timpani"
+      ],
+      "Ensemble": [
+        "gm_string_ensemble_1",
+        "gm_string_ensemble_2",
+        "gm_synth_strings_1",
+        "gm_synth_strings_2",
+        "gm_choir_aahs",
+        "gm_voice_oohs",
+        "gm_synth_choir",
+        "gm_orchestra_hit"
+      ],
+      "Brass": [
+        "gm_trumpet",
+        "gm_trombone",
+        "gm_tuba",
+        "gm_muted_trumpet",
+        "gm_french_horn",
+        "gm_brass_section",
+        "gm_synth_brass_1",
+        "gm_synth_brass_2"
+      ],
+      "Reed": [
+        "gm_soprano_sax",
+        "gm_alto_sax",
+        "gm_tenor_sax",
+        "gm_baritone_sax",
+        "gm_oboe",
+        "gm_english_horn",
+        "gm_bassoon",
+        "gm_clarinet"
+      ],
+      "Pipe": [
+        "gm_piccolo",
+        "gm_flute",
+        "gm_recorder",
+        "gm_pan_flute",
+        "gm_blown_bottle",
+        "gm_shakuhachi",
+        "gm_whistle",
+        "gm_ocarina"
+      ],
+      "Synth Lead": [
+        "gm_lead_1_square",
+        "gm_lead_2_sawtooth",
+        "gm_lead_3_calliope",
+        "gm_lead_4_chiff",
+        "gm_lead_5_charang",
+        "gm_lead_6_voice",
+        "gm_lead_7_fifths",
+        "gm_lead_8_bass_lead"
+      ],
+      "Synth Pad": [
+        "gm_pad_new_age",
+        "gm_pad_warm",
+        "gm_pad_poly",
+        "gm_pad_choir",
+        "gm_pad_bowed",
+        "gm_pad_metallic",
+        "gm_pad_halo",
+        "gm_pad_sweep"
+      ],
+      "Synth Effects": [
+        "gm_fx_rain",
+        "gm_fx_soundtrack",
+        "gm_fx_crystal",
+        "gm_fx_atmosphere",
+        "gm_fx_brightness",
+        "gm_fx_goblins",
+        "gm_fx_echoes",
+        "gm_fx_sci_fi"
+      ],
+      "Ethnic": [
+        "gm_sitar",
+        "gm_banjo",
+        "gm_shamisen",
+        "gm_koto",
+        "gm_kalimba",
+        "gm_bagpipe",
+        "gm_fiddle",
+        "gm_shanai"
+      ],
+      "Percussive": [
+        "gm_tinkle_bell",
+        "gm_agogo",
+        "gm_steel_drums",
+        "gm_woodblock",
+        "gm_taiko_drum",
+        "gm_melodic_tom",
+        "gm_synth_drum",
+        "gm_reverse_cymbal"
+      ],
+      "Sound effects": [
+        "gm_guitar_fret_noise",
+        "gm_breath_noise",
+        "gm_seashore",
+        "gm_bird_tweet",
+        "gm_telephone",
+        "gm_helicopter",
+        "gm_applause",
+        "gm_gunshot"
+      ]
+    }
+  },
+  "family_notes": {
+    "dough-vcsl/balafon": {
+      "note": "West African gourd-resonated wooden xylophone with membrane-covered buzz holes, documented since the 12th century.",
+      "source": "s11"
+    },
+    "dough-vcsl/dantranh": {
+      "note": "Vietnamese plucked zither derived from the Chinese guzheng, with 14 strings documented in the late 13th century.",
+      "source": "s12"
+    },
+    "dough-vcsl/harmonica": {
+      "note": "Hohner Special 20 is a 10-hole diatonic harmonica with 20 brass reeds and a projecting ABS mouthpiece.",
+      "source": "s13"
+    },
+    "dough-vcsl/ocarina": {
+      "note": "Clay vessel flute; the modern Italian ocarina was invented by Giuseppe Donati in Budrio in 1853.",
+      "source": "s14"
+    },
+    "dough-vcsl/organ": {
+      "note": "VCSL's organ samples a Renaissance organ in 4-foot, 8-foot and Full registrations.",
+      "source": "s15"
+    },
+    "dough-vcsl/pipeorgan": {
+      "note": "Keyboard aerophone driving pressurised wind through ranks of pipes, traced to the 3rd-century-BC hydraulis.",
+      "source": "s16"
+    },
+    "dough-vcsl/psaltery": {
+      "note": "Fretboard-less box zither widespread in medieval Europe, later adapted as a bowed psaltery in the 20th century.",
+      "source": "s17"
+    },
+    "dough-vcsl/recorder": {
+      "note": "Fipple flute documented in Europe since the Middle Ages, prominent in Renaissance consorts and the Baroque era.",
+      "source": "s18"
+    },
+    "dough-vcsl/sax": {
+      "note": "Single-reed conical woodwind invented by Adolphe Sax in the 1840s and patented on 28 June 1846.",
+      "source": "s19"
+    },
+    "dough-vcsl/saxello": {
+      "note": "H. N. White's King Saxello was a B-flat soprano saxophone with a right-angle tipped bell, introduced in 1924-25.",
+      "source": "s20"
+    },
+    "dough-vcsl/shaker": {
+      "note": "Shaken idiophone whose container of loose seeds or beads rattles when moved rather than struck.",
+      "source": "s21"
+    },
+    "dough-vcsl/snare": {
+      "note": "Side drum adapted from the medieval two-headed tabor, buzzing via wires across the lower head.",
+      "source": "s22"
+    },
+    "dough-vcsl/super64": {
+      "note": "Hohner Super 64 is a 16-hole, 64-reed chromatic harmonica with a four-octave C3-D7 range.",
+      "source": "s23"
+    },
+    "dough-vcsl/sus": {
+      "note": "A suspended cymbal is a single orchestral cymbal struck with sticks or mallets rather than clashed in pairs.",
+      "source": "s24"
+    },
+    "dough-vcsl/tom": {
+      "note": "Cylindrical snare-less drum of Anglo-Indian/Sinhala name, added to the drum kit in the early 20th century.",
+      "source": "s25"
+    },
+    "dough-vcsl/tom2": {
+      "note": "Cylindrical snare-less drum of Anglo-Indian/Sinhala name, a drum-kit staple since the early 20th century.",
+      "source": "s25"
+    },
+    "dough-vcsl/vibraphone": {
+      "note": "Metal-barred keyboard percussion invented by Herman Winterhoff in 1916, with motor-driven fans giving vibrato.",
+      "source": "s26"
+    },
+    "dough-vcsl/xylophone": {
+      "note": "Wooden bars struck with mallets, developed independently in Africa and Asia, documented in Asia by the 9th century.",
+      "source": "s27"
+    },
+    "soundfont/Piano": {
+      "note": "GM programs 1-8: acoustic and electric pianos, harpsichord and clavinet.",
+      "source": "s5"
+    },
+    "soundfont/Chromatic Percussion": {
+      "note": "GM programs 9-16: celesta, bells, mallet percussion and dulcimer.",
+      "source": "s5"
+    },
+    "soundfont/Organ": {
+      "note": "GM programs 17-24: drawbar, percussive, rock, church and reed organs plus accordion family.",
+      "source": "s5"
+    },
+    "soundfont/Guitar": {
+      "note": "GM programs 25-32: nylon and steel acoustics, jazz, clean, muted, overdriven and harmonic guitars.",
+      "source": "s5"
+    },
+    "soundfont/Bass": {
+      "note": "GM programs 33-40: acoustic, electric finger/pick/fretless/slap and two synth basses.",
+      "source": "s5"
+    },
+    "soundfont/Strings": {
+      "note": "GM programs 41-48: violin through contrabass, tremolo, pizzicato, harp and timpani.",
+      "source": "s5"
+    },
+    "soundfont/Ensemble": {
+      "note": "GM programs 49-56: string and synth-string ensembles, choir aahs, voice oohs and orchestra hit.",
+      "source": "s5"
+    },
+    "soundfont/Brass": {
+      "note": "GM programs 57-64: trumpet, trombone, tuba, muted trumpet, French horn and synth brass.",
+      "source": "s5"
+    },
+    "soundfont/Reed": {
+      "note": "GM programs 65-72: four saxophones, oboe, English horn, bassoon and clarinet.",
+      "source": "s5"
+    },
+    "soundfont/Pipe": {
+      "note": "GM programs 73-80: piccolo, flute, recorder, pan flute, blown bottle, shakuhachi, whistle and ocarina.",
+      "source": "s5"
+    },
+    "soundfont/Synth Lead": {
+      "note": "GM programs 81-88: square, sawtooth, calliope, chiff, charang, voice, fifths and bass+lead.",
+      "source": "s5"
+    },
+    "soundfont/Synth Pad": {
+      "note": "GM programs 89-96: new age, warm, poly, choir, bowed, metallic, halo and sweep pads.",
+      "source": "s5"
+    },
+    "soundfont/Synth Effects": {
+      "note": "GM programs 97-104: rain, soundtrack, crystal, atmosphere, brightness, goblins, echoes and sci-fi.",
+      "source": "s5"
+    },
+    "soundfont/Ethnic": {
+      "note": "GM programs 105-112: sitar, banjo, shamisen, koto, kalimba, bagpipe, fiddle and shanai.",
+      "source": "s5"
+    },
+    "soundfont/Percussive": {
+      "note": "GM programs 113-120: tinkle bell, agogo, steel drums, woodblock, taiko, tom, synth drum and reverse cymbal.",
+      "source": "s5"
+    },
+    "soundfont/Sound effects": {
+      "note": "GM programs 121-128: fret noise, breath noise, seashore, bird tweet, telephone, helicopter, applause and gunshot.",
+      "source": "s5"
+    }
+  },
+  "instrument_notes": {
+    "one": {
+      "note": "superdough's constant 1 signal (Web Audio ConstantSourceNode) for modulation.",
+      "source": "s8"
+    },
+    "sawtooth": {
+      "note": "Stock Web Audio sawtooth oscillator; with partials, built from Fourier terms -1/n.",
+      "source": "s8"
+    },
+    "sine": {
+      "note": "Stock Web Audio sine oscillator; superdough ignores partials when s is sine.",
+      "source": "s8"
+    },
+    "square": {
+      "note": "Stock Web Audio square oscillator; with partials, built from Fourier odd-harmonic terms 1/n.",
+      "source": "s8"
+    },
+    "triangle": {
+      "note": "Stock Web Audio triangle oscillator and Strudel's default waveform when note() has no s().",
+      "source": "s28"
+    },
+    "user": {
+      "note": "Custom PeriodicWave built from the partials array via Fourier series; falls back to triangle.",
+      "source": "s8"
+    },
+    "brown": {
+      "note": "First-order IIR integration of white noise in a 2-second looping buffer.",
+      "source": "s9"
+    },
+    "crackle": {
+      "note": "Sparse white-noise impulses emitted only when random() < density * 0.01.",
+      "source": "s9"
+    },
+    "pink": {
+      "note": "White noise passed through a seven-stage IIR filter in a cached buffer.",
+      "source": "s9"
+    },
+    "white": {
+      "note": "Uniform random samples in [-1, 1) in a cached 2-second looping buffer.",
+      "source": "s9"
+    },
+    "timpani": {
+      "note": "Timpani evolved from the 12th-century Arabic naker into foot-tuned orchestral kettledrums in the 18th-19th centuries.",
+      "source": "s29"
+    },
+    "wineglass": {
+      "note": "Friction idiophone of tuned wine glasses sounded by rubbing moistened fingers around the rims (glass harp).",
+      "source": "s30"
+    },
+    "gm_piano": {
+      "note": "General MIDI programs 1-4 (Piano): Acoustic Grand Piano bundle in @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_epiano1": {
+      "note": "General MIDI program 2 (Piano): Epiano1, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_epiano2": {
+      "note": "General MIDI program 3 (Piano): Epiano2, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_harpsichord": {
+      "note": "General MIDI program 4 (Piano): Harpsichord, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_clavinet": {
+      "note": "General MIDI program 5 (Piano): Clavinet, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_celesta": {
+      "note": "General MIDI program 9 (Chromatic Percussion): Celesta, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_glockenspiel": {
+      "note": "General MIDI program 10 (Chromatic Percussion): Glockenspiel, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_music_box": {
+      "note": "General MIDI program 11 (Chromatic Percussion): Music Box, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_vibraphone": {
+      "note": "General MIDI program 12 (Chromatic Percussion): Vibraphone, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_marimba": {
+      "note": "General MIDI program 13 (Chromatic Percussion): Marimba, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_xylophone": {
+      "note": "General MIDI program 14 (Chromatic Percussion): Xylophone, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_tubular_bells": {
+      "note": "General MIDI program 15 (Chromatic Percussion): Tubular Bells, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_dulcimer": {
+      "note": "General MIDI program 16 (Chromatic Percussion): Dulcimer, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_drawbar_organ": {
+      "note": "General MIDI program 17 (Organ): Drawbar Organ, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_percussive_organ": {
+      "note": "General MIDI program 18 (Organ): Percussive Organ, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_rock_organ": {
+      "note": "General MIDI program 19 (Organ): Rock Organ, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_church_organ": {
+      "note": "General MIDI program 20 (Organ): Church Organ, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_reed_organ": {
+      "note": "General MIDI program 21 (Organ): Reed Organ, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_accordion": {
+      "note": "General MIDI program 22 (Organ): Accordion, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_harmonica": {
+      "note": "General MIDI program 23 (Organ): Harmonica, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_bandoneon": {
+      "note": "General MIDI program 24 (Organ): Bandoneon, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_acoustic_guitar_nylon": {
+      "note": "General MIDI program 25 (Guitar): Acoustic Guitar Nylon, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_acoustic_guitar_steel": {
+      "note": "General MIDI program 26 (Guitar): Acoustic Guitar Steel, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_electric_guitar_jazz": {
+      "note": "General MIDI program 27 (Guitar): Electric Guitar Jazz, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_electric_guitar_clean": {
+      "note": "General MIDI program 28 (Guitar): Electric Guitar Clean, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_electric_guitar_muted": {
+      "note": "General MIDI program 29 (Guitar): Electric Guitar Muted, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_overdriven_guitar": {
+      "note": "General MIDI program 30 (Guitar): Overdriven Guitar, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_distortion_guitar": {
+      "note": "General MIDI program 31 (Guitar): Distortion Guitar, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_guitar_harmonics": {
+      "note": "General MIDI program 32 (Guitar): Guitar Harmonics, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_acoustic_bass": {
+      "note": "General MIDI program 33 (Bass): Acoustic Bass, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_electric_bass_finger": {
+      "note": "General MIDI program 34 (Bass): Electric Bass Finger, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_electric_bass_pick": {
+      "note": "General MIDI program 35 (Bass): Electric Bass Pick, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fretless_bass": {
+      "note": "General MIDI program 36 (Bass): Fretless Bass, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_slap_bass_1": {
+      "note": "General MIDI program 37 (Bass): Slap Bass 1, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_slap_bass_2": {
+      "note": "General MIDI program 38 (Bass): Slap Bass 2, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_bass_1": {
+      "note": "General MIDI program 39 (Bass): Synth Bass 1, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_bass_2": {
+      "note": "General MIDI program 40 (Bass): Synth Bass 2, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_violin": {
+      "note": "General MIDI program 41 (Strings): Violin, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_viola": {
+      "note": "General MIDI program 42 (Strings): Viola, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_cello": {
+      "note": "General MIDI program 43 (Strings): Cello, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_contrabass": {
+      "note": "General MIDI program 44 (Strings): Contrabass, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_tremolo_strings": {
+      "note": "General MIDI program 45 (Strings): Tremolo Strings, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pizzicato_strings": {
+      "note": "General MIDI program 46 (Strings): Pizzicato Strings, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_orchestral_harp": {
+      "note": "General MIDI program 47 (Strings): Orchestral Harp, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_timpani": {
+      "note": "General MIDI program 48 (Strings): Timpani, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_string_ensemble_1": {
+      "note": "General MIDI program 49 (Ensemble): String Ensemble 1, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_string_ensemble_2": {
+      "note": "General MIDI program 50 (Ensemble): String Ensemble 2, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_strings_1": {
+      "note": "General MIDI program 51 (Ensemble): Synth Strings 1, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_strings_2": {
+      "note": "General MIDI program 52 (Ensemble): Synth Strings 2, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_choir_aahs": {
+      "note": "General MIDI program 53 (Ensemble): Choir Aahs, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_voice_oohs": {
+      "note": "General MIDI program 54 (Ensemble): Voice Oohs, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_choir": {
+      "note": "General MIDI program 55 (Ensemble): Synth Choir, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_orchestra_hit": {
+      "note": "General MIDI program 56 (Ensemble): Orchestra Hit, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_trumpet": {
+      "note": "General MIDI program 57 (Brass): Trumpet, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_trombone": {
+      "note": "General MIDI program 58 (Brass): Trombone, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_tuba": {
+      "note": "General MIDI program 59 (Brass): Tuba, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_muted_trumpet": {
+      "note": "General MIDI program 60 (Brass): Muted Trumpet, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_french_horn": {
+      "note": "General MIDI program 61 (Brass): French Horn, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_brass_section": {
+      "note": "General MIDI program 62 (Brass): Brass Section, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_brass_1": {
+      "note": "General MIDI program 63 (Brass): Synth Brass 1, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_brass_2": {
+      "note": "General MIDI program 64 (Brass): Synth Brass 2, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_soprano_sax": {
+      "note": "General MIDI program 65 (Reed): Soprano Sax, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_alto_sax": {
+      "note": "General MIDI program 66 (Reed): Alto Sax, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_tenor_sax": {
+      "note": "General MIDI program 67 (Reed): Tenor Sax, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_baritone_sax": {
+      "note": "General MIDI program 68 (Reed): Baritone Sax, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_oboe": {
+      "note": "General MIDI program 69 (Reed): Oboe, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_english_horn": {
+      "note": "General MIDI program 70 (Reed): English Horn, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_bassoon": {
+      "note": "General MIDI program 71 (Reed): Bassoon, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_clarinet": {
+      "note": "General MIDI program 72 (Reed): Clarinet, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_piccolo": {
+      "note": "General MIDI program 73 (Pipe): Piccolo, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_flute": {
+      "note": "General MIDI program 74 (Pipe): Flute, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_recorder": {
+      "note": "General MIDI program 75 (Pipe): Recorder, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pan_flute": {
+      "note": "General MIDI program 76 (Pipe): Pan Flute, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_blown_bottle": {
+      "note": "General MIDI program 77 (Pipe): Blown Bottle, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_shakuhachi": {
+      "note": "General MIDI program 78 (Pipe): Shakuhachi, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_whistle": {
+      "note": "General MIDI program 79 (Pipe): Whistle, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_ocarina": {
+      "note": "General MIDI program 80 (Pipe): Ocarina, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_1_square": {
+      "note": "General MIDI program 81 (Synth Lead): Lead 1 Square, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_2_sawtooth": {
+      "note": "General MIDI program 82 (Synth Lead): Lead 2 Sawtooth, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_3_calliope": {
+      "note": "General MIDI program 83 (Synth Lead): Lead 3 Calliope, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_4_chiff": {
+      "note": "General MIDI program 84 (Synth Lead): Lead 4 Chiff, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_5_charang": {
+      "note": "General MIDI program 85 (Synth Lead): Lead 5 Charang, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_6_voice": {
+      "note": "General MIDI program 86 (Synth Lead): Lead 6 Voice, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_7_fifths": {
+      "note": "General MIDI program 87 (Synth Lead): Lead 7 Fifths, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_lead_8_bass_lead": {
+      "note": "General MIDI program 88 (Synth Lead): Lead 8 Bass Lead, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_new_age": {
+      "note": "General MIDI program 89 (Synth Pad): Pad New Age, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_warm": {
+      "note": "General MIDI program 90 (Synth Pad): Pad Warm, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_poly": {
+      "note": "General MIDI program 91 (Synth Pad): Pad Poly, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_choir": {
+      "note": "General MIDI program 92 (Synth Pad): Pad Choir, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_bowed": {
+      "note": "General MIDI program 93 (Synth Pad): Pad Bowed, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_metallic": {
+      "note": "General MIDI program 94 (Synth Pad): Pad Metallic, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_halo": {
+      "note": "General MIDI program 95 (Synth Pad): Pad Halo, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_pad_sweep": {
+      "note": "General MIDI program 96 (Synth Pad): Pad Sweep, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_rain": {
+      "note": "General MIDI program 97 (Synth Effects): Fx Rain, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_soundtrack": {
+      "note": "General MIDI program 98 (Synth Effects): Fx Soundtrack, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_crystal": {
+      "note": "General MIDI program 99 (Synth Effects): Fx Crystal, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_atmosphere": {
+      "note": "General MIDI program 100 (Synth Effects): Fx Atmosphere, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_brightness": {
+      "note": "General MIDI program 101 (Synth Effects): Fx Brightness, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_goblins": {
+      "note": "General MIDI program 102 (Synth Effects): Fx Goblins, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_echoes": {
+      "note": "General MIDI program 103 (Synth Effects): Fx Echoes, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fx_sci_fi": {
+      "note": "General MIDI program 104 (Synth Effects): Fx Sci Fi, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_sitar": {
+      "note": "General MIDI program 105 (Ethnic): Sitar, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_banjo": {
+      "note": "General MIDI program 106 (Ethnic): Banjo, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_shamisen": {
+      "note": "General MIDI program 107 (Ethnic): Shamisen, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_koto": {
+      "note": "General MIDI program 108 (Ethnic): Koto, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_kalimba": {
+      "note": "General MIDI program 109 (Ethnic): Kalimba, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_bagpipe": {
+      "note": "General MIDI program 110 (Ethnic): Bagpipe, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_fiddle": {
+      "note": "General MIDI program 111 (Ethnic): Fiddle, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_shanai": {
+      "note": "General MIDI program 112 (Ethnic): Shanai, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_tinkle_bell": {
+      "note": "General MIDI program 113 (Percussive): Tinkle Bell, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_agogo": {
+      "note": "General MIDI program 114 (Percussive): Agogo, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_steel_drums": {
+      "note": "General MIDI program 115 (Percussive): Steel Drums, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_woodblock": {
+      "note": "General MIDI program 116 (Percussive): Woodblock, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_taiko_drum": {
+      "note": "General MIDI program 117 (Percussive): Taiko Drum, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_melodic_tom": {
+      "note": "General MIDI program 118 (Percussive): Melodic Tom, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_synth_drum": {
+      "note": "General MIDI program 119 (Percussive): Synth Drum, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_reverse_cymbal": {
+      "note": "General MIDI program 120 (Percussive): Reverse Cymbal, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_guitar_fret_noise": {
+      "note": "General MIDI program 121 (Sound effects): Guitar Fret Noise, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_breath_noise": {
+      "note": "General MIDI program 122 (Sound effects): Breath Noise, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_seashore": {
+      "note": "General MIDI program 123 (Sound effects): Seashore, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_bird_tweet": {
+      "note": "General MIDI program 124 (Sound effects): Bird Tweet, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_telephone": {
+      "note": "General MIDI program 125 (Sound effects): Telephone, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_helicopter": {
+      "note": "General MIDI program 126 (Sound effects): Helicopter, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_applause": {
+      "note": "General MIDI program 127 (Sound effects): Applause, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "gm_gunshot": {
+      "note": "General MIDI program 128 (Sound effects): Gunshot, from @strudel/soundfonts.",
+      "source": "s5"
+    },
+    "AkaiMPC60": {
+      "note": "Bank alias: Roger Linn and Akai's 1988 MPC60 fused a 12-bit sampler, 16-pad drum machine and MIDI sequencer.",
+      "source": "s31"
+    },
+    "AkaiXR10": {
+      "note": "Bank alias: Akai's 1990 XR10 budget drum machine paired 16-bit PCM sounds with presets and programmable patterns.",
+      "source": "s32"
+    },
+    "AlesisHR16": {
+      "note": "Bank alias: Alesis's 1987 HR-16 brought affordable 16-bit sampled drums and velocity pads, shaping electronic music.",
+      "source": "s33"
+    },
+    "AlesisSR16": {
+      "note": "Bank alias: Alesis's 1990 SR-16 followed the HR-16 with 233 16-bit sounds and A/B parts, staying on sale for decades.",
+      "source": "s34"
+    },
+    "BossDR110": {
+      "note": "Bank alias: Boss's DR-110 (1983/84) was a pocket analog box with six sounds, an LCD step grid and a praised handclap.",
+      "source": "s35"
+    },
+    "BossDR220": {
+      "note": "Bank alias: Boss's mid-1980s DR-220A/E were budget sample-based Dr. Rhythms: acoustic (A) and electronic (E) kits.",
+      "source": "s36"
+    },
+    "BossDR55": {
+      "note": "Bank alias: Boss's DR-55 (1979/80) was its first battery-powered four-sound step drum machine, designed by Tadao Kikumoto.",
+      "source": "s37"
+    },
+    "BossDR550": {
+      "note": "Bank alias: Boss's DR-550 (1989/90) moved the line to 16-bit samples with 48 sounds and MIDI In.",
+      "source": "s36"
+    },
+    "CasioRZ1": {
+      "note": "Bank alias: Casio's 1986 RZ-1 rhythm composer offered 12-bit sampled drum sounds and became a hip-hop and house staple.",
+      "source": "s38"
+    },
+    "CasioSK1": {
+      "note": "Bank alias: Casio's 1986 SK-1 sampling keyboard brought microphone sampling to the mass market, selling over a million.",
+      "source": "s38"
+    },
+    "CasioVL1": {
+      "note": "Bank alias: Casio's VL-Tone (1980/81) paired a calculator with preset rhythms heard on Trio's 'Da Da Da'.",
+      "source": "s39"
+    },
+    "DoepferMS404": {
+      "note": "Bank alias: German maker Doepfer's 1994 TB-303-inspired analog monosynth had a 24 dB resonant ladder filter.",
+      "source": "s40"
+    },
+    "EmuDrumulator": {
+      "note": "Bank alias: E-mu's 1983 Drumulator brought sampled drums under $1000 by sharing 64 kB of 8-bit memory.",
+      "source": "s41"
+    },
+    "EmuSP12": {
+      "note": "Bank alias: E-mu's 1985 SP-12 added 12-bit user sampling to the Drumulator design; its gritty samples shaped hip-hop.",
+      "source": "s42"
+    },
+    "KorgDDM110": {
+      "note": "Bank alias: Korg's 1984/85 'Super Drums' PCM box was among the first digital drum machines to reach the mass market.",
+      "source": "s43"
+    },
+    "KorgKPR77": {
+      "note": "Bank alias: Korg's 1983/84 Programmable Rhythmer was an early user-programmable analog drum machine.",
+      "source": "s44"
+    },
+    "KorgKR55": {
+      "note": "Bank alias: Korg's 1979 analog preset rhythm unit superseded the Mini Pops series with more realistic drum sounds.",
+      "source": "s44"
+    },
+    "KorgM1": {
+      "note": "Bank alias: Korg's 1988 4 MB PCM workstation with effects and sequencer is reportedly the best-selling synth of all time.",
+      "source": "s45"
+    },
+    "KorgMinipops": {
+      "note": "Bank alias: Keio/Korg's Mini Pops line from 1966 onward used early solid-state rhythm circuits.",
+      "source": "s44"
+    },
+    "KorgPoly800": {
+      "note": "Bank alias: Korg's 1983/84 budget 8-DCO paraphonic polysynth with chorus and a 256-step sequencer was a commercial hit.",
+      "source": "s44"
+    },
+    "KorgT3": {
+      "note": "Bank alias: Korg's 1989 61-note T-series AI workstation succeeded the M1 with expanded sample ROM and disk drive.",
+      "source": "s46"
+    },
+    "Linn9000": {
+      "note": "Bank alias: Linn Electronics' 1984 9000 added user sampling, MIDI and a 32-track sequencer; bugs helped sink the company.",
+      "source": "s47"
+    },
+    "LinnLM1": {
+      "note": "Bank alias: Linn Electronics' LM-1 (announced 1979, sold from 1980) was the first programmable sampled-drum machine.",
+      "source": "s48"
+    },
+    "LinnLM2": {
+      "note": "Bank alias: 'LM-2' is a misnomer: Roger Linn states the 1982 LinnDrum's front panel reads only 'LinnDrum'.",
+      "source": "s49"
+    },
+    "MoogConcertMateMG1": {
+      "note": "Bank alias: Moog/Tandy's 1981 Radio Shack analog synth paired a 2-VCO Moog monosynth with a polyphonic organ section.",
+      "source": "s50"
+    },
+    "OberheimDMX": {
+      "note": "Bank alias: Oberheim's DMX (shipped fall 1981) was a programmable sampled drum machine with eight independent voices.",
+      "source": "s51"
+    },
+    "RhodesPolaris": {
+      "note": "Bank alias: Fender/Rhodes' 1984 six-voice analog polysynth with full MIDI was a lower-cost successor to the Rhodes Chroma.",
+      "source": "s52"
+    },
+    "RhythmAce": {
+      "note": "Bank alias: Ace Tone's Kakehashi-designed Rhythm Ace line, from the 1964 R-1 onward, popularized drum machines.",
+      "source": "s53"
+    },
+    "RolandCompurhythm1000": {
+      "note": "Bank alias: Roland's 1986 CR-1000 Digital Drummer used 16 PCM sounds similar to the TR-505, with 24 patterns and MIDI.",
+      "source": "s36"
+    },
+    "RolandCompurhythm78": {
+      "note": "Bank alias: Roland's late-1978 CR-78 was its first computer-controlled programmable drum machine, heard on 'Heart of Glass'.",
+      "source": "s54"
+    },
+    "RolandCompurhythm8000": {
+      "note": "Bank alias: Roland's CR-8000 CompuRhythm (1981-86) paired 13 analog sounds with presets, programmable patterns and DIN sync.",
+      "source": "s55"
+    },
+    "RolandD110": {
+      "note": "Bank alias: Roland's 1988 D110 rack synth used cut-down MT32-derived LA synthesis with the PG10 programmer.",
+      "source": "s56"
+    },
+    "RolandD70": {
+      "note": "Bank alias: Roland's 1990 D70 Super LA synthesizer was billed as the D50's successor with DLM modulation.",
+      "source": "s56"
+    },
+    "RolandDDR30": {
+      "note": "Bank alias: Roland's 1985 DDR30 drum module partnered the PAD8 Octapad with four variations of six sounds.",
+      "source": "s57"
+    },
+    "RolandJD990": {
+      "note": "Bank alias: Roland's 1993 JD990 was a 2U rack module combining JD800 ROMs and JV80 waves.",
+      "source": "s58"
+    },
+    "RolandMC202": {
+      "note": "Bank alias: Roland's 1983 MC202 paired an SH101-derived monosynth with a two-channel step sequencer.",
+      "source": "s59"
+    },
+    "RolandMC303": {
+      "note": "Bank alias: Roland's 1996 MC303 Groovebox digitized the TB303, TR808 and TR909 into one eight-track groovebox.",
+      "source": "s58"
+    },
+    "RolandMT32": {
+      "note": "Bank alias: Roland's 1987 MT32 home MIDI expander brought a limited form of D50 LA synthesis to a mass market.",
+      "source": "s56"
+    },
+    "RolandR8": {
+      "note": "Bank alias: Roland's 1989 R8 Human Rhythm Composer offered repitchable drum samples and a 'human feel' parameter.",
+      "source": "s56"
+    },
+    "RolandS50": {
+      "note": "Bank alias: Roland's 1986 S50 was a 12-bit 16-voice sampler with a graphical OS, overshadowed by Akai's S900.",
+      "source": "s56"
+    },
+    "RolandSH09": {
+      "note": "Bank alias: Roland's 1978 SH09 was its cheapest single-oscillator monosynth, with sample & hold and a self-oscillating filter.",
+      "source": "s60"
+    },
+    "RolandSystem100": {
+      "note": "Bank alias: Roland's 1975 System 100 was a semi-modular analog system with a 24 dB diode ladder filter.",
+      "source": "s61"
+    },
+    "RolandTR505": {
+      "note": "Bank alias: Roland's 1986 TR505 combined TR707 and TR727 samples in a low-cost 16-tone MIDI drum machine.",
+      "source": "s36"
+    },
+    "RolandTR606": {
+      "note": "Bank alias: Roland's early-1980s TR606 Drumatix was an affordable analog drum machine made to pair with the TB303.",
+      "source": "s57"
+    },
+    "RolandTR626": {
+      "note": "Bank alias: Roland's 1987 TR626 was a 12-bit sample-based advance on the TR505 with user patterns and a matrix display.",
+      "source": "s36"
+    },
+    "RolandTR707": {
+      "note": "Bank alias: Roland's 1984 TR707 was its first all-digital Rhythm Composer, with 15 PCM samples and MIDI velocity.",
+      "source": "s57"
+    },
+    "RolandTR727": {
+      "note": "Bank alias: Roland's 1985 TR727 was the Latin-percussion variant of the TR707, with individual sliders and outputs.",
+      "source": "s36"
+    },
+    "RolandTR808": {
+      "note": "Bank alias: Roland's 1980 analog TR808 had non-volatile pattern memory; its long kick and hats later shaped house and hip-hop.",
+      "source": "s57"
+    },
+    "RolandTR909": {
+      "note": "Bank alias: Roland's 1983 TR909 mixed analog drums with digital cymbals and MIDI; it became a foundation of house and techno.",
+      "source": "s57"
+    },
+    "SakataDPM48": {
+      "note": "Bank alias: Sakata's 1984 22-sample digital drum machine was later licensed as the Hammond DPM48.",
+      "source": "s62"
+    },
+    "SequentialCircuitsDrumtracks": {
+      "note": "Bank alias: Sequential Circuits' 1984 Drumtraks was its first drum machine: 13 8-bit samples with per-sound tuning and MIDI.",
+      "source": "s63"
+    },
+    "SequentialCircuitsTom": {
+      "note": "Bank alias: Sequential Circuits' 1985 TOM had eight sampled sounds, wide tuning, reverse playback and plug-in cartridges.",
+      "source": "s64"
+    },
+    "SergeModular": {
+      "note": "Bank alias: Serge Tcherepnin's analog modular system was built at CalArts from 1973 as a low-cost Moog/Buchla alternative.",
+      "source": "s65"
+    },
+    "SimmonsSDS400": {
+      "note": "Bank alias: Simmons's 1984 SDS 400 was an all-analog four-tom electronic drum system for acoustic drummers adding pads.",
+      "source": "s66"
+    },
+    "SimmonsSDS5": {
+      "note": "Bank alias: Simmons's SDS5/SDSV (1981/82) was the first fully electronic drum set, famous for its hexagonal pads.",
+      "source": "s66"
+    },
+    "SoundmastersR88": {
+      "note": "Bank alias: Sound Master's early-1980s programmable analog drum box was a close rival to the Boss DR-55.",
+      "source": "s67"
+    },
+    "UnivoxMicroRhythmer12": {
+      "note": "Bank alias: Univox's preset rhythm box offered twelve selections across five voices: kick, snare, claves, hat and cymbal.",
+      "source": "s68"
+    },
+    "YamahaRM50": {
+      "note": "Bank alias: Yamaha's 1U RM50 rhythm module (1992/93) packed 500 drum voices and six external trigger inputs.",
+      "source": "s69"
+    },
+    "YamahaRX21": {
+      "note": "Bank alias: Yamaha's 1985 RX21 was a budget nine-voice PCM drum machine reusing RX15 sounds at £249.",
+      "source": "s70"
+    },
+    "YamahaRX5": {
+      "note": "Bank alias: Yamaha's flagship RX5 (unveiled 1987; some sources say 1986) had 12-bit editable sounds and 12 outputs.",
+      "source": "s71"
+    },
+    "YamahaRY30": {
+      "note": "Bank alias: Yamaha's 1991 RY30 Rhythm Programmer combined 16-voice AWM2 drum sounds and a deep MIDI sequencer.",
+      "source": "s72"
+    },
+    "YamahaTG33": {
+      "note": "Bank alias: Yamaha's TG33 (1991) was a 32-voice AWM+FM vector-synthesis module with a built-in drum/percussion kit.",
+      "source": "s73"
+    }
+  }
+}

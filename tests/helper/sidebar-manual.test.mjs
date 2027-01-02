@@ -78,7 +78,7 @@ export default [
         'S010-disabled': ['warning', 'unchanged'],
         'S011-tabs': ['five section tabs', 'export', 'one row', '5j', '<S-Tab>', '<Left>/<Right>', '<CR>', 'number gutter', 'layout rows are blank', 'fifth stop is 5'],
         'S012-patterns': ['without evaluating', 'vertical split', 'press s'],
-        'S013-sounds': ['synth', 'display-only', 'custom sample map', 'y', 'strdl://sidebar/sound', 'cancel with <Esc> or <C-c>'],
+        'S013-sounds': ['synth', 'display-only', 'custom sample map', 'y', 'small copyable preview float', 'cancel with <Esc> or <C-c>'],
         'S014-console': [':StrdlConsole', 'bottom-right', 'Runtime Status', 'Advisory Counters', 'Event Schemas', 'without duplicating config rows', 'R'],
         'S015-settings': ['Audio', 'Editor', 'Behaviour', 'read-only', 'sidebar relative_numbers', 'press N', 'auto-eval toggle', 'grant audio consent', 'cancel with <Esc> or <C-c>', 'More Settings', 'Zen Mode', 'Reset Settings'],
         'S016-hover': ['left of the sidebar', 'return types', 'key labels', 'wrap', 'resource row'],

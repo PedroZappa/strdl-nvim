@@ -988,12 +988,14 @@ function M.setup(api)
     api.samples('all:', { filter = filter })
   end, { nargs = '?', desc = 'Browse all sample sources with Telescope or the vim.ui.select fallback' })
 
-  --- Browse offline name-only voice handles with the shared picker contract.
-  ---@note Proxies `api.voices({ filter = args or nil })`; never evaluates.
+  --- Browse offline name-only voice handles in the built-in fuzzy float.
+  ---
+  --- Optional leading `insert`, `swap` or `preview` action keyword overrides
+  --- the cursor-derived default; remaining words are the filter.
+  ---@note Proxies `api.voices({ args = args.args })`; never evaluates.
   define('StrdlVoices', function(args)
-    local filter = args.args ~= '' and args.args or nil
-    api.voices({ filter = filter })
-  end, { nargs = '?', desc = 'Browse offline sample voice handles with insert, swap and preview actions' })
+    api.voices({ args = args.args })
+  end, { nargs = '?', desc = 'Browse offline voice handles in a fuzzy float; [insert|swap|preview] [filter]' })
 
   --- Enable, disable, toggle, or select the opt-in Hydra visual source.
   --
